@@ -1,0 +1,63 @@
+.layout {
+  display: flex;
+  height: 100vh;
+  background-color: var(--bg); 
+  color: var(--text);
+}
+
+.sidebarWrapper {
+  width: 250px;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.3s ease; 
+}
+
+.sidebarWrapper.collapsed {
+  width: 0;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.topbar {
+  padding: .9rem 1.75rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r, 8px); 
+  padding: 7px 12px;
+  width: 240px; 
+}
+
+.searchBox input {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  width: 100%;
+}
+
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem 1.75rem;
+}

@@ -1,0 +1,42 @@
+# ── Variables de entorno — NUNCA subir ──
+.env
+.env.*
+!.env.example
+
+# ── Python / Backend ──
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+venv/
+env/
+.venv/
+
+# Archivos subidos por usuarios
+uploads/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# ── Node / Frontend ──
+node_modules/
+dist/
+.next/
+.nuxt/
+.output/
+.cache/
+*.local
+
+# ── IDE ──
+.vscode/
+.idea/
+*.swp
+
+# ── Sistema operativo ──
+.DS_Store
+Thumbs.db

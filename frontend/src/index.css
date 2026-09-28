@@ -1,0 +1,138 @@
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold: #C9A84C;
+  --gold-light: #E8D5A0;
+  --gold-dim: #8a6f2e;
+  --bg: #0E0D0B;
+  --panel: #16150F;
+  --card: #1E1C14;
+  --hover: #252318;
+  --border: rgba(201,168,76,0.15);
+  --border-h: rgba(201,168,76,0.35);
+  --text: #F0EAD6;
+  --text-2: #9A9078;
+  --text-3: #5A5445;
+  --danger: #E24B4A;
+  --success: #1D9E75;
+  --icon-color: #F0EAD6;
+  --r: 10px;
+  --r-lg: 14px;
+  --sidebar-w: 220px;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Aplica color de icono globalmente según el tema */
+svg { color: inherit; }
+
+input, select, textarea, button { font-family: inherit; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-h); border-radius: 2px; }
+
+.serif { font-family: 'Crimson Pro', serif; font-weight: 300; }
+.gold  { color: var(--gold); }
+.muted { color: var(--text-3); }
+.flex  { display: flex; align-items: center; }
+.gap-8 { gap: 8px; }
+.flex-1 { flex: 1; }
+
+/* ── Buttons ── */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border-radius: var(--r);
+  background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+  color: #0E0D0B; font-size: 13px; font-weight: 500;
+  border: none; cursor: pointer; transition: opacity .2s;
+}
+.btn-primary:hover { opacity: .88; }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 16px; border-radius: var(--r);
+  background: none; border: .5px solid var(--border);
+  color: var(--text-2); font-size: 13px; cursor: pointer;
+  transition: all .15s;
+}
+.btn-ghost:hover { border-color: var(--border-h); color: var(--text); }
+
+.btn-icon {
+  width: 34px; height: 34px; border-radius: var(--r);
+  background: var(--card); border: .5px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-2); cursor: pointer; transition: all .15s;
+}
+.btn-icon:hover { border-color: var(--border-h); color: var(--gold); }
+
+/* ── Fields ── */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 11px; color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+.field input, .field select, .field textarea {
+  padding: 9px 12px; border-radius: var(--r);
+  background: var(--card); border: .5px solid var(--border);
+  color: var(--text); font-size: 14px; outline: none;
+  transition: border-color .2s;
+}
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold-dim); }
+.field select option { background: var(--card); color: var(--text); }
+
+/* ── Card ── */
+.card {
+  background: var(--card); border: .5px solid var(--border);
+  border-radius: var(--r-lg);
+}
+.card:hover { border-color: var(--border-h); }
+
+/* ── Badge ── */
+.badge {
+  display: inline-block; font-size: 10px; padding: 2px 8px;
+  border-radius: 20px; background: rgba(201,168,76,.12); color: var(--gold);
+}
+
+/* ── Toast ── */
+@keyframes slideUp {
+  from { transform: translateY(12px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.65);
+  z-index: 100; display: flex; align-items: center; justify-content: center;
+  animation: fadeIn .2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  background: var(--panel); border: .5px solid var(--border);
+  border-radius: var(--r-lg); padding: 1.75rem; width: 420px;
+  max-width: 95vw; animation: scaleIn .2s ease;
+}
+@keyframes scaleIn {
+  from { transform: scale(.97); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+.modal-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+.modal-hdr h3 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 1.2rem; }
+.modal-close { background: none; border: none; color: var(--text-3); cursor: pointer; transition: color .15s; }
+.modal-close:hover { color: var(--text); }
+.modal-actions { display: flex; gap: 10px; margin-top: 1.25rem; }
+.modal-actions .btn-ghost { flex: 1; justify-content: center; }
+.modal-actions .btn-primary { flex: 1; justify-content: center; }
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.15); opacity: .8; }
+}

@@ -1,0 +1,745 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8D5A0;
+    --gold-dim: #8a6f2e;
+    --dark-bg: #0E0D0B;
+    --dark-panel: #16150F;
+    --dark-card: #1E1C14;
+    --dark-hover: #252318;
+    --dark-border: rgba(201,168,76,0.15);
+    --dark-border-hover: rgba(201,168,76,0.35);
+    --text-primary: #F0EAD6;
+    --text-secondary: #9A9078;
+    --text-muted: #5A5445;
+    --danger: #E24B4A;
+    --success: #1D9E75;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  body { font-family: 'DM Sans', sans-serif; background: var(--dark-bg); color: var(--text-primary); min-height: 100vh; }
+
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; }
+
+  /* ── AUTH ── */
+  #screen-auth {
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 0%, #2a2210 0%, var(--dark-bg) 65%);
+    flex-direction: column; gap: 0;
+  }
+  .auth-logo { text-align: center; margin-bottom: 2.5rem; }
+  .auth-logo .lock-icon {
+    width: 56px; height: 56px; margin: 0 auto 1rem;
+    background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+  }
+  .auth-logo h1 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 2rem; letter-spacing: 0.08em; color: var(--gold-light); }
+  .auth-logo p { font-size: 13px; color: var(--text-secondary); letter-spacing: 0.05em; margin-top: 4px; }
+
+  .auth-card {
+    background: var(--dark-panel);
+    border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius-lg);
+    padding: 2rem 2.25rem;
+    width: 360px;
+  }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 1.75rem; border-bottom: 0.5px solid var(--dark-border); }
+  .auth-tab {
+    flex: 1; text-align: center; padding: 0.6rem; font-size: 13px; cursor: pointer;
+    color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -0.5px;
+    transition: all 0.2s;
+  }
+  .auth-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 11px; color: var(--text-secondary); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; padding: 9px 12px; border-radius: var(--radius);
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    color: var(--text-primary); font-size: 14px; font-family: 'DM Sans', sans-serif;
+    transition: border-color 0.2s; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--gold-dim); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .btn-primary {
+    width: 100%; padding: 10px; border-radius: var(--radius);
+    background: linear-gradient(135deg, var(--gold-dim) 0%, var(--gold) 100%);
+    color: #0E0D0B; font-size: 14px; font-weight: 500; font-family: 'DM Sans', sans-serif;
+    border: none; cursor: pointer; margin-top: 0.5rem; letter-spacing: 0.03em;
+    transition: opacity 0.2s;
+  }
+  .btn-primary:hover { opacity: 0.9; }
+
+  .form-panel { display: none; }
+  .form-panel.active { display: block; }
+
+  .verify-info { font-size: 12px; color: var(--text-secondary); text-align: center; margin-top: 1rem; line-height: 1.6; }
+
+  /* ── LAYOUT ── */
+  #screen-app { flex-direction: row; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px; min-height: 100vh;
+    background: var(--dark-panel);
+    border-right: 0.5px solid var(--dark-border);
+    display: flex; flex-direction: column;
+    padding: 1.25rem 0; flex-shrink: 0;
+  }
+  .sidebar-logo {
+    padding: 0 1.25rem 1.25rem;
+    border-bottom: 0.5px solid var(--dark-border);
+    margin-bottom: 0.5rem;
+  }
+  .sidebar-logo span { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 1.3rem; color: var(--gold-light); letter-spacing: 0.06em; }
+  .sidebar-logo small { display: block; font-size: 10px; color: var(--text-muted); letter-spacing: 0.06em; margin-top: 1px; }
+
+  .nav-section { padding: 0.5rem 0; }
+  .nav-label { font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; padding: 0 1.25rem; margin-bottom: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 1.25rem; font-size: 13px; color: var(--text-secondary);
+    cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent;
+  }
+  .nav-item:hover { background: var(--dark-hover); color: var(--text-primary); }
+  .nav-item.active { color: var(--gold); border-left-color: var(--gold); background: rgba(201,168,76,0.05); }
+  .nav-item i { font-size: 16px; width: 18px; }
+  .nav-count { margin-left: auto; font-size: 10px; color: var(--text-muted); background: var(--dark-card); padding: 1px 7px; border-radius: 20px; }
+
+  .sidebar-bottom { margin-top: auto; padding: 1rem 1.25rem; border-top: 0.5px solid var(--dark-border); }
+  .user-row { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--gold-dim), var(--gold)); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: #0E0D0B; flex-shrink: 0; }
+  .user-info { flex: 1; min-width: 0; }
+  .user-info .name { font-size: 12px; color: var(--text-primary); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-info .role { font-size: 10px; color: var(--text-muted); }
+  .logout-btn { font-size: 16px; color: var(--text-muted); cursor: pointer; transition: color 0.15s; }
+  .logout-btn:hover { color: var(--danger); }
+
+  /* ── MAIN ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .topbar {
+    padding: 1rem 1.75rem; border-bottom: 0.5px solid var(--dark-border);
+    display: flex; align-items: center; gap: 1rem;
+    background: var(--dark-panel);
+  }
+  .topbar h2 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 1.4rem; color: var(--text-primary); flex: 1; }
+  .search-box {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius); padding: 7px 12px; width: 220px;
+  }
+  .search-box input { background: none; border: none; color: var(--text-primary); font-size: 13px; outline: none; width: 100%; font-family: 'DM Sans', sans-serif; }
+  .search-box i { font-size: 15px; color: var(--text-muted); }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: var(--radius);
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-secondary); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--gold-dim); color: var(--gold); }
+  .upload-btn {
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 14px; border-radius: var(--radius);
+    background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+    border: none; color: #0E0D0B; font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .upload-btn:hover { opacity: 0.88; }
+
+  .content { flex: 1; overflow-y: auto; padding: 1.5rem 1.75rem; }
+
+  /* ── STATS ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.75rem; }
+  .stat-card {
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius-lg); padding: 1rem 1.1rem;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .stat-card .s-label { font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em; }
+  .stat-card .s-val { font-size: 22px; font-weight: 300; color: var(--text-primary); font-family: 'Crimson Pro', serif; }
+  .stat-card .s-sub { font-size: 11px; color: var(--text-secondary); }
+  .stat-card.highlight { border-color: rgba(201,168,76,0.3); background: rgba(201,168,76,0.05); }
+  .stat-card.highlight .s-val { color: var(--gold-light); }
+
+  /* ── SECTION HEADER ── */
+  .section-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .section-hdr h3 { font-size: 13px; color: var(--text-secondary); letter-spacing: 0.06em; text-transform: uppercase; }
+  .view-all { font-size: 12px; color: var(--gold-dim); cursor: pointer; }
+  .view-all:hover { color: var(--gold); }
+
+  /* ── FILE GRID ── */
+  .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 1.75rem; }
+  .file-card {
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
+    transition: all 0.2s; position: relative;
+  }
+  .file-card:hover { border-color: var(--dark-border-hover); transform: translateY(-2px); }
+  .file-thumb {
+    height: 90px; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; position: relative; overflow: hidden;
+  }
+  .thumb-img { background: linear-gradient(135deg, #1e2a1a, #2a3a22); }
+  .thumb-vid { background: linear-gradient(135deg, #1a1a2a, #22223a); }
+  .thumb-aud { background: linear-gradient(135deg, #2a1a2a, #3a223a); }
+  .thumb-doc { background: linear-gradient(135deg, #1a1e2a, #22283a); }
+  .thumb-note { background: linear-gradient(135deg, #2a1e10, #3a2a18); }
+  .file-info { padding: 8px 10px 10px; }
+  .file-name { font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+  .file-meta { font-size: 10px; color: var(--text-muted); }
+  .file-card-actions {
+    position: absolute; top: 6px; right: 6px;
+    display: none; gap: 4px;
+  }
+  .file-card:hover .file-card-actions { display: flex; }
+  .mini-btn {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: rgba(14,13,11,0.85); border: 0.5px solid var(--dark-border-hover);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: var(--text-primary); cursor: pointer;
+  }
+  .mini-btn:hover { background: var(--dark-hover); }
+
+  /* ── LIST VIEW ── */
+  .file-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 1.75rem; }
+  .file-row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius); padding: 10px 14px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .file-row:hover { border-color: var(--dark-border-hover); background: var(--dark-hover); }
+  .file-row-icon { font-size: 20px; width: 28px; text-align: center; }
+  .file-row-name { flex: 1; font-size: 13px; color: var(--text-primary); }
+  .file-row-size { font-size: 12px; color: var(--text-muted); }
+  .file-row-date { font-size: 12px; color: var(--text-muted); min-width: 80px; text-align: right; }
+  .file-row-actions { display: flex; gap: 6px; }
+  .row-action { font-size: 15px; color: var(--text-muted); cursor: pointer; transition: color 0.15s; }
+  .row-action:hover { color: var(--gold); }
+
+  /* ── QUICK ACCESS ── */
+  .quick-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 1.75rem; }
+  .quick-card {
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius-lg); padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .quick-card:hover { border-color: var(--dark-border-hover); }
+  .quick-icon { font-size: 22px; }
+  .quick-label { font-size: 12px; color: var(--text-primary); }
+  .quick-sub { font-size: 10px; color: var(--text-muted); }
+
+  /* ── UPLOAD MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.65); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--dark-panel); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius-lg); padding: 1.75rem; width: 420px;
+    max-width: 95vw;
+  }
+  .modal-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .modal-hdr h3 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 1.2rem; }
+  .modal-close { font-size: 20px; color: var(--text-muted); cursor: pointer; }
+  .drop-zone {
+    border: 1px dashed var(--dark-border-hover); border-radius: var(--radius-lg);
+    padding: 2rem; text-align: center; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .drop-zone:hover { background: rgba(201,168,76,0.04); border-color: var(--gold-dim); }
+  .drop-zone i { font-size: 36px; color: var(--gold-dim); display: block; margin-bottom: 12px; }
+  .drop-zone p { font-size: 13px; color: var(--text-secondary); }
+  .drop-zone span { font-size: 11px; color: var(--text-muted); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 1.25rem; }
+  .btn-ghost {
+    flex: 1; padding: 9px; border-radius: var(--radius);
+    background: none; border: 0.5px solid var(--dark-border);
+    color: var(--text-secondary); font-size: 13px; font-family: 'DM Sans', sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-ghost:hover { border-color: var(--dark-border-hover); color: var(--text-primary); }
+  .btn-confirm { flex: 1; padding: 9px; border-radius: var(--radius); background: linear-gradient(135deg, var(--gold-dim), var(--gold)); color: #0E0D0B; font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif; border: none; cursor: pointer; }
+
+  /* ── STORAGE BAR ── */
+  .storage-section { margin-bottom: 1.75rem; }
+  .storage-bar { height: 6px; background: var(--dark-card); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
+  .storage-fill { height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); border-radius: 3px; width: 38%; transition: width 0.5s; }
+  .storage-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+
+  /* category dots */
+  .cat-list { display: flex; gap: 1rem; margin-top: 10px; flex-wrap: wrap; }
+  .cat-dot { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-img { background: #639922; }
+  .dot-vid { background: #7F77DD; }
+  .dot-aud { background: #D4537E; }
+  .dot-doc { background: #378ADD; }
+  .dot-note { background: #C9A84C; }
+
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+
+  .empty-state { text-align: center; padding: 3rem 1rem; }
+  .empty-state i { font-size: 40px; color: var(--text-muted); display: block; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; color: var(--text-secondary); }
+
+  .badge {
+    display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 20px;
+    background: rgba(201,168,76,0.12); color: var(--gold); letter-spacing: 0.04em;
+  }
+
+  .note-editor {
+    width: 100%; min-height: 200px; padding: 12px;
+    background: var(--dark-card); border: 0.5px solid var(--dark-border);
+    border-radius: var(--radius); color: var(--text-primary); font-size: 14px;
+    font-family: 'DM Sans', sans-serif; resize: vertical; outline: none;
+    line-height: 1.7;
+  }
+  .note-editor:focus { border-color: var(--gold-dim); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--dark-border-hover); border-radius: 2px; }
+
+  .toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--dark-panel); border: 0.5px solid var(--dark-border-hover);
+    border-radius: var(--radius); padding: 12px 16px;
+    font-size: 13px; color: var(--text-primary);
+    display: none; z-index: 200; gap: 8px; align-items: center;
+  }
+  .toast.show { display: flex; }
+  .toast i { color: var(--success); }
+</style>
+
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Baúl Privado — aplicación de almacenamiento personal seguro</h2>
+
+<!-- AUTH SCREEN -->
+<div id="screen-auth" class="screen active">
+  <div class="auth-logo">
+    <div class="lock-icon"><i class="ti ti-lock" aria-hidden="true"></i></div>
+    <h1>Baúl Privado</h1>
+    <p>Almacenamiento personal seguro</p>
+  </div>
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Iniciar sesión</div>
+      <div class="auth-tab" onclick="switchTab('register')">Registrarse</div>
+    </div>
+    <!-- LOGIN -->
+    <div id="form-login" class="form-panel active">
+      <div class="field"><label>Usuario</label><input type="text" placeholder="tu_usuario" id="login-user" /></div>
+      <div class="field"><label>Contraseña</label><input type="password" placeholder="••••••••" id="login-pass" /></div>
+      <button class="btn-primary" onclick="doLogin()"><i class="ti ti-lock-open" style="margin-right:6px"></i>Entrar al baúl</button>
+      <p class="verify-info">Tu sesión está protegida con JWT y cifrado de extremo a extremo.</p>
+    </div>
+    <!-- REGISTER -->
+    <div id="form-register" class="form-panel">
+      <div class="field"><label>Usuario</label><input type="text" placeholder="mi_usuario" /></div>
+      <div class="field"><label>Contraseña</label><input type="password" placeholder="••••••••" /></div>
+      <div class="field-row">
+        <div class="field"><label>Edad</label><input type="number" placeholder="25" /></div>
+        <div class="field"><label>Género</label>
+          <select><option>Masculino</option><option>Femenino</option><option>Otro</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Correo de recuperación</label><input type="email" placeholder="correo@ejemplo.com" /></div>
+      <div class="field-row">
+        <div class="field"><label>Ciudad</label><input type="text" placeholder="Ciudad" /></div>
+        <div class="field"><label>País</label><input type="text" placeholder="País" /></div>
+      </div>
+      <button class="btn-primary" onclick="doRegister()"><i class="ti ti-mail" style="margin-right:6px"></i>Verificar correo</button>
+      <p class="verify-info">Se enviará un código al correo para validar tu cuenta.</p>
+    </div>
+    <!-- VERIFY -->
+    <div id="form-verify" class="form-panel">
+      <div style="text-align:center;margin-bottom:1.25rem;">
+        <i class="ti ti-mail-opened" style="font-size:36px;color:var(--gold);display:block;margin-bottom:8px"></i>
+        <p style="font-size:13px;color:var(--text-secondary);line-height:1.6">Ingresa el código de 6 dígitos enviado a tu correo</p>
+      </div>
+      <div class="field"><label>Código de verificación</label><input type="text" placeholder="_ _ _ _ _ _" style="letter-spacing:0.2em;text-align:center;font-size:18px" id="verify-code" /></div>
+      <button class="btn-primary" onclick="doVerify()"><i class="ti ti-check" style="margin-right:6px"></i>Confirmar cuenta</button>
+      <p class="verify-info">Sin verificación no es posible crear la cuenta.</p>
+    </div>
+  </div>
+</div>
+
+<!-- APP SCREEN -->
+<div id="screen-app" class="screen">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span>Baúl Privado</span>
+      <small>🔐 Sesión activa</small>
+    </div>
+    <nav class="nav-section">
+      <div class="nav-label">Principal</div>
+      <div class="nav-item active" onclick="navTo('home',this)"><i class="ti ti-layout-dashboard" aria-hidden="true"></i> Inicio</div>
+      <div class="nav-item" onclick="navTo('quick',this)"><i class="ti ti-bolt" aria-hidden="true"></i> Acceso rápido</div>
+    </nav>
+    <nav class="nav-section">
+      <div class="nav-label">Archivos</div>
+      <div class="nav-item" onclick="navTo('images',this)"><i class="ti ti-photo" aria-hidden="true"></i> Imágenes <span class="nav-count">24</span></div>
+      <div class="nav-item" onclick="navTo('videos',this)"><i class="ti ti-video" aria-hidden="true"></i> Videos <span class="nav-count">8</span></div>
+      <div class="nav-item" onclick="navTo('audio',this)"><i class="ti ti-music" aria-hidden="true"></i> Audios <span class="nav-count">15</span></div>
+      <div class="nav-item" onclick="navTo('docs',this)"><i class="ti ti-file-description" aria-hidden="true"></i> Documentos <span class="nav-count">31</span></div>
+      <div class="nav-item" onclick="navTo('notes',this)"><i class="ti ti-note" aria-hidden="true"></i> Notas <span class="nav-count">9</span></div>
+    </nav>
+    <nav class="nav-section">
+      <div class="nav-label">Cuenta</div>
+      <div class="nav-item" onclick="navTo('settings',this)"><i class="ti ti-settings" aria-hidden="true"></i> Ajustes</div>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="user-row">
+        <div class="avatar">CU</div>
+        <div class="user-info">
+          <div class="name">Carlos U.</div>
+          <div class="role">Plan Personal</div>
+        </div>
+        <i class="ti ti-logout logout-btn" onclick="doLogout()" aria-label="Cerrar sesión"></i>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <h2 id="page-title">Inicio</h2>
+      <div class="search-box"><i class="ti ti-search" aria-hidden="true"></i><input placeholder="Buscar archivos..." /></div>
+      <div class="icon-btn" title="Vista en cuadrícula" onclick="toggleView()"><i class="ti ti-layout-grid" aria-hidden="true"></i></div>
+      <div class="icon-btn" title="Modo claro/oscuro" onclick="toggleTheme()"><i class="ti ti-sun" aria-hidden="true"></i></div>
+      <button class="upload-btn" onclick="openUpload()"><i class="ti ti-upload" aria-hidden="true"></i> Subir</button>
+    </div>
+
+    <div class="content">
+
+      <!-- HOME -->
+      <div id="page-home" class="page-section active">
+        <div class="stats-row">
+          <div class="stat-card highlight">
+            <div class="s-label">Almacenado</div>
+            <div class="s-val">3.8 GB</div>
+            <div class="s-sub">de 10 GB disponibles</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-label">Archivos</div>
+            <div class="s-val">87</div>
+            <div class="s-sub">en todas las categorías</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-label">Recientes</div>
+            <div class="s-val">12</div>
+            <div class="s-sub">esta semana</div>
+          </div>
+          <div class="stat-card">
+            <div class="s-label">Seguridad</div>
+            <div class="s-val">✓ OK</div>
+            <div class="s-sub">Cifrado AES-256</div>
+          </div>
+        </div>
+
+        <div class="storage-section">
+          <div class="section-hdr">
+            <h3>Uso de almacenamiento</h3>
+            <span style="font-size:12px;color:var(--text-muted)">3.8 GB / 10 GB</span>
+          </div>
+          <div class="storage-bar"><div class="storage-fill"></div></div>
+          <div class="storage-labels"><span>0 GB</span><span>10 GB</span></div>
+          <div class="cat-list">
+            <div class="cat-dot"><div class="dot dot-img"></div>Imágenes 1.2 GB</div>
+            <div class="cat-dot"><div class="dot dot-vid"></div>Videos 1.5 GB</div>
+            <div class="cat-dot"><div class="dot dot-aud"></div>Audios 0.5 GB</div>
+            <div class="cat-dot"><div class="dot dot-doc"></div>Docs 0.5 GB</div>
+            <div class="cat-dot"><div class="dot dot-note"></div>Notas 0.1 GB</div>
+          </div>
+        </div>
+
+        <div class="section-hdr"><h3>Subidos recientemente</h3><span class="view-all" onclick="navToById('images')">Ver todos</span></div>
+        <div class="file-grid">
+          <div class="file-card" onclick="previewFile('foto_vacaciones.jpg')">
+            <div class="file-thumb thumb-img"><i class="ti ti-photo" aria-hidden="true" style="color:#639922;opacity:0.7"></i></div>
+            <div class="file-card-actions"><div class="mini-btn" title="Ver"><i class="ti ti-eye" aria-hidden="true"></i></div><div class="mini-btn" title="Descargar"><i class="ti ti-download" aria-hidden="true"></i></div></div>
+            <div class="file-info"><div class="file-name">foto_vacaciones.jpg</div><div class="file-meta">2.4 MB · hace 2h</div></div>
+          </div>
+          <div class="file-card" onclick="previewFile('presentacion_q3.pdf')">
+            <div class="file-thumb thumb-doc"><i class="ti ti-file-text" aria-hidden="true" style="color:#378ADD;opacity:0.7"></i></div>
+            <div class="file-card-actions"><div class="mini-btn" title="Ver"><i class="ti ti-eye" aria-hidden="true"></i></div><div class="mini-btn" title="Descargar"><i class="ti ti-download" aria-hidden="true"></i></div></div>
+            <div class="file-info"><div class="file-name">presentacion_q3.pdf</div><div class="file-meta">4.1 MB · ayer</div></div>
+          </div>
+          <div class="file-card" onclick="previewFile('cancion_favorita.mp3')">
+            <div class="file-thumb thumb-aud"><i class="ti ti-music" aria-hidden="true" style="color:#D4537E;opacity:0.7"></i></div>
+            <div class="file-card-actions"><div class="mini-btn" title="Reproducir"><i class="ti ti-player-play" aria-hidden="true"></i></div><div class="mini-btn" title="Descargar"><i class="ti ti-download" aria-hidden="true"></i></div></div>
+            <div class="file-info"><div class="file-name">cancion_favorita.mp3</div><div class="file-meta">8.7 MB · ayer</div></div>
+          </div>
+          <div class="file-card" onclick="previewFile('video_familia.mp4')">
+            <div class="file-thumb thumb-vid"><i class="ti ti-video" aria-hidden="true" style="color:#7F77DD;opacity:0.7"></i></div>
+            <div class="file-card-actions"><div class="mini-btn" title="Reproducir"><i class="ti ti-player-play" aria-hidden="true"></i></div><div class="mini-btn" title="Descargar"><i class="ti ti-download" aria-hidden="true"></i></div></div>
+            <div class="file-info"><div class="file-name">video_familia.mp4</div><div class="file-meta">245 MB · hace 3d</div></div>
+          </div>
+          <div class="file-card" onclick="navTo('notes',null)">
+            <div class="file-thumb thumb-note"><i class="ti ti-note" aria-hidden="true" style="color:#C9A84C;opacity:0.7"></i></div>
+            <div class="file-info"><div class="file-name">ideas_proyecto.txt</div><div class="file-meta">4 KB · hace 3d</div></div>
+          </div>
+          <div class="file-card" onclick="previewFile('contrato_2025.pdf')">
+            <div class="file-thumb thumb-doc"><i class="ti ti-file-description" aria-hidden="true" style="color:#378ADD;opacity:0.7"></i></div>
+            <div class="file-card-actions"><div class="mini-btn" title="Ver"><i class="ti ti-eye" aria-hidden="true"></i></div><div class="mini-btn" title="Descargar"><i class="ti ti-download" aria-hidden="true"></i></div></div>
+            <div class="file-info"><div class="file-name">contrato_2025.pdf</div><div class="file-meta">1.2 MB · hace 5d</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUICK ACCESS -->
+      <div id="page-quick" class="page-section">
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:1.25rem">Archivos marcados como acceso rápido. Agrégalos desde cualquier sección con el ícono <i class="ti ti-bolt" style="font-size:13px"></i>.</p>
+        <div class="quick-row">
+          <div class="quick-card"><span class="quick-icon"><i class="ti ti-photo" aria-hidden="true" style="color:#639922"></i></span><div><div class="quick-label">familia_2024.jpg</div><div class="quick-sub">Imagen · 3.1 MB</div></div></div>
+          <div class="quick-card"><span class="quick-icon"><i class="ti ti-file-description" aria-hidden="true" style="color:#378ADD"></i></span><div><div class="quick-label">CV_actualizado.pdf</div><div class="quick-sub">Documento · 520 KB</div></div></div>
+          <div class="quick-card"><span class="quick-icon"><i class="ti ti-music" aria-hidden="true" style="color:#D4537E"></i></span><div><div class="quick-label">playlist_trabajo.mp3</div><div class="quick-sub">Audio · 15 MB</div></div></div>
+          <div class="quick-card"><span class="quick-icon"><i class="ti ti-note" aria-hidden="true" style="color:#C9A84C"></i></span><div><div class="quick-label">contraseñas_local.txt</div><div class="quick-sub">Nota · 2 KB</div></div></div>
+        </div>
+      </div>
+
+      <!-- IMAGES -->
+      <div id="page-images" class="page-section">
+        <div class="section-hdr"><h3>Imágenes <span class="badge">24 archivos</span></h3></div>
+        <div class="file-grid" id="img-grid">
+          <div class="file-card"><div class="file-thumb thumb-img"><i class="ti ti-photo" aria-hidden="true" style="color:#639922;opacity:0.6"></i></div><div class="file-card-actions"><div class="mini-btn"><i class="ti ti-eye"></i></div><div class="mini-btn"><i class="ti ti-download"></i></div><div class="mini-btn" style="color:var(--danger)"><i class="ti ti-trash"></i></div></div><div class="file-info"><div class="file-name">foto_vacaciones.jpg</div><div class="file-meta">2.4 MB</div></div></div>
+          <div class="file-card"><div class="file-thumb thumb-img" style="background:linear-gradient(135deg,#2a1e1a,#3a2a22)"><i class="ti ti-camera" aria-hidden="true" style="color:#97C459;opacity:0.6"></i></div><div class="file-card-actions"><div class="mini-btn"><i class="ti ti-eye"></i></div><div class="mini-btn"><i class="ti ti-download"></i></div><div class="mini-btn" style="color:var(--danger)"><i class="ti ti-trash"></i></div></div><div class="file-info"><div class="file-name">cumpleaños_2024.png</div><div class="file-meta">5.1 MB</div></div></div>
+          <div class="file-card"><div class="file-thumb thumb-img" style="background:linear-gradient(135deg,#1e2a20,#2a3a28)"><i class="ti ti-photo" aria-hidden="true" style="color:#639922;opacity:0.6"></i></div><div class="file-card-actions"><div class="mini-btn"><i class="ti ti-eye"></i></div><div class="mini-btn"><i class="ti ti-download"></i></div></div><div class="file-info"><div class="file-name">paisaje_montaña.jpg</div><div class="file-meta">3.8 MB</div></div></div>
+          <div class="file-card"><div class="file-thumb thumb-img"><i class="ti ti-photo" aria-hidden="true" style="color:#639922;opacity:0.4"></i></div><div class="file-info"><div class="file-name">selfie_evento.jpg</div><div class="file-meta">1.2 MB</div></div></div>
+          <div class="file-card"><div class="file-thumb thumb-img" style="background:linear-gradient(135deg,#1a2a1e,#223a28)"><i class="ti ti-camera" aria-hidden="true" style="color:#639922;opacity:0.5"></i></div><div class="file-info"><div class="file-name">familia_navidad.png</div><div class="file-meta">4.6 MB</div></div></div>
+          <div class="file-card" style="border:1px dashed var(--dark-border-hover);cursor:pointer" onclick="openUpload()"><div class="file-thumb" style="background:transparent"><i class="ti ti-plus" aria-hidden="true" style="color:var(--text-muted)"></i></div><div class="file-info" style="text-align:center"><div class="file-name" style="color:var(--text-muted)">Subir imagen</div></div></div>
+        </div>
+      </div>
+
+      <!-- VIDEOS -->
+      <div id="page-videos" class="page-section">
+        <div class="section-hdr"><h3>Videos <span class="badge">8 archivos</span></h3></div>
+        <div class="file-list">
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-video" style="color:#7F77DD"></i></div><div class="file-row-name">video_familia.mp4</div><div class="file-row-size">245 MB</div><div class="file-row-date">hace 3 días</div><div class="file-row-actions"><i class="ti ti-player-play row-action" title="Reproducir"></i><i class="ti ti-download row-action" title="Descargar"></i><i class="ti ti-trash row-action" title="Eliminar" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-video" style="color:#AFA9EC"></i></div><div class="file-row-name">reunion_trabajo.mp4</div><div class="file-row-size">512 MB</div><div class="file-row-date">hace 1 semana</div><div class="file-row-actions"><i class="ti ti-player-play row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-video" style="color:#7F77DD"></i></div><div class="file-row-name">clip_vacaciones.mov</div><div class="file-row-size">98 MB</div><div class="file-row-date">hace 2 semanas</div><div class="file-row-actions"><i class="ti ti-player-play row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+        </div>
+      </div>
+
+      <!-- AUDIO -->
+      <div id="page-audio" class="page-section">
+        <div class="section-hdr"><h3>Audios <span class="badge">15 archivos</span></h3></div>
+        <div class="file-list">
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-music" style="color:#D4537E"></i></div><div class="file-row-name">cancion_favorita.mp3</div><div class="file-row-size">8.7 MB</div><div class="file-row-date">ayer</div><div class="file-row-actions"><i class="ti ti-player-play row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-microphone" style="color:#F09995"></i></div><div class="file-row-name">nota_voz_01.m4a</div><div class="file-row-size">1.2 MB</div><div class="file-row-date">hace 3 días</div><div class="file-row-actions"><i class="ti ti-player-play row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-music" style="color:#D4537E"></i></div><div class="file-row-name">playlist_trabajo.mp3</div><div class="file-row-size">15 MB</div><div class="file-row-date">hace 1 semana</div><div class="file-row-actions"><i class="ti ti-player-play row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+        </div>
+      </div>
+
+      <!-- DOCUMENTS -->
+      <div id="page-docs" class="page-section">
+        <div class="section-hdr"><h3>Documentos <span class="badge">31 archivos</span></h3></div>
+        <div class="file-list">
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-file-text" style="color:#378ADD"></i></div><div class="file-row-name">contrato_2025.pdf</div><div class="file-row-size">1.2 MB</div><div class="file-row-date">hace 5 días</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-edit row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-file-spreadsheet" style="color:#5DCAA5"></i></div><div class="file-row-name">presupuesto_2025.xlsx</div><div class="file-row-size">320 KB</div><div class="file-row-date">hace 1 semana</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-file-description" style="color:#85B7EB"></i></div><div class="file-row-name">CV_actualizado.pdf</div><div class="file-row-size">520 KB</div><div class="file-row-date">hace 2 semanas</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-file-text" style="color:#378ADD"></i></div><div class="file-row-name">manual_uso.docx</div><div class="file-row-size">780 KB</div><div class="file-row-date">hace 3 semanas</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-download row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+        </div>
+      </div>
+
+      <!-- NOTES -->
+      <div id="page-notes" class="page-section">
+        <div class="section-hdr"><h3>Notas <span class="badge">9 notas</span></h3><button class="upload-btn" onclick="toggleNoteEditor()" style="padding:6px 12px;font-size:12px"><i class="ti ti-plus"></i> Nueva nota</button></div>
+        <div id="note-editor-wrap" style="display:none;margin-bottom:1.25rem;background:var(--dark-card);border:0.5px solid var(--dark-border);border-radius:var(--radius-lg);padding:1rem">
+          <div class="field" style="margin-bottom:8px"><input type="text" placeholder="Título de la nota..." style="font-size:15px;font-weight:500" /></div>
+          <textarea class="note-editor" placeholder="Escribe tu nota aquí..."></textarea>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="btn-confirm" style="flex:0;padding:7px 16px;border-radius:8px;font-size:12px" onclick="saveNote()">Guardar</button>
+            <button class="btn-ghost" style="flex:0;padding:7px 16px;font-size:12px" onclick="toggleNoteEditor()">Cancelar</button>
+          </div>
+        </div>
+        <div class="file-list">
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-note" style="color:#C9A84C"></i></div><div class="file-row-name">ideas_proyecto.txt</div><div class="file-row-size">4 KB</div><div class="file-row-date">hace 3 días</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-edit row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-note" style="color:#EF9F27"></i></div><div class="file-row-name">recordatorios_semana.txt</div><div class="file-row-size">1 KB</div><div class="file-row-date">hace 5 días</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-edit row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+          <div class="file-row"><div class="file-row-icon"><i class="ti ti-note" style="color:#C9A84C"></i></div><div class="file-row-name">lista_compras.txt</div><div class="file-row-size">800 B</div><div class="file-row-date">hace 1 semana</div><div class="file-row-actions"><i class="ti ti-eye row-action"></i><i class="ti ti-edit row-action"></i><i class="ti ti-trash row-action" style="color:var(--danger)"></i></div></div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="page-settings" class="page-section">
+        <div style="max-width:500px;display:flex;flex-direction:column;gap:1rem">
+          <div class="stat-card" style="padding:1.25rem">
+            <div class="s-label" style="margin-bottom:10px">Perfil de usuario</div>
+            <div class="user-row" style="margin-bottom:1rem">
+              <div class="avatar" style="width:44px;height:44px;font-size:16px">CU</div>
+              <div><div style="font-size:14px;font-weight:500">Carlos Usuario</div><div style="font-size:12px;color:var(--text-muted)">carlos@ejemplo.com</div></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Ciudad</label><input value="Bogotá" /></div>
+              <div class="field"><label>País</label><input value="Colombia" /></div>
+            </div>
+            <button class="btn-primary" style="margin-top:4px" onclick="showToast('Perfil guardado exitosamente')">Guardar cambios</button>
+          </div>
+          <div class="stat-card" style="padding:1.25rem">
+            <div class="s-label" style="margin-bottom:12px">Apariencia</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <span style="font-size:13px;color:var(--text-secondary)">Tema de la interfaz</span>
+              <button class="btn-ghost" style="width:auto;padding:6px 14px" onclick="toggleTheme()"><i class="ti ti-sun" style="margin-right:5px;font-size:13px"></i>Cambiar tema</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:13px;color:var(--text-secondary)">Color de acento</span>
+              <div style="display:flex;gap:6px">
+                <div onclick="setAccent('#C9A84C')" style="width:20px;height:20px;border-radius:50%;background:#C9A84C;cursor:pointer;border:2px solid rgba(255,255,255,0.3)"></div>
+                <div onclick="setAccent('#378ADD')" style="width:20px;height:20px;border-radius:50%;background:#378ADD;cursor:pointer"></div>
+                <div onclick="setAccent('#1D9E75')" style="width:20px;height:20px;border-radius:50%;background:#1D9E75;cursor:pointer"></div>
+                <div onclick="setAccent('#D4537E')" style="width:20px;height:20px;border-radius:50%;background:#D4537E;cursor:pointer"></div>
+              </div>
+            </div>
+          </div>
+          <div class="stat-card" style="padding:1.25rem">
+            <div class="s-label" style="margin-bottom:10px">Seguridad</div>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--text-secondary)">
+              <div style="display:flex;align-items:center;gap:8px"><i class="ti ti-check" style="color:var(--success)"></i> Cifrado AES-256 activado</div>
+              <div style="display:flex;align-items:center;gap:8px"><i class="ti ti-check" style="color:var(--success)"></i> Sesión JWT activa</div>
+              <div style="display:flex;align-items:center;gap:8px"><i class="ti ti-check" style="color:var(--success)"></i> Correo verificado</div>
+              <div style="display:flex;align-items:center;gap:8px"><i class="ti ti-check" style="color:var(--success)"></i> Contraseña hasheada (bcrypt)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-overlay" id="upload-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h3>Subir archivo</h3>
+      <i class="ti ti-x modal-close" onclick="closeUpload()" aria-label="Cerrar"></i>
+    </div>
+    <div class="drop-zone" onclick="showToast('Selecciona un archivo desde tu dispositivo')">
+      <i class="ti ti-cloud-upload" aria-hidden="true"></i>
+      <p>Arrastra un archivo aquí</p>
+      <span>o haz clic para seleccionar</span>
+    </div>
+    <div style="margin-top:1rem">
+      <div class="field"><label>Categoría</label>
+        <select><option>Imágenes</option><option>Videos</option><option>Audios</option><option>Documentos</option><option>Notas</option></select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeUpload()">Cancelar</button>
+      <button class="btn-confirm" onclick="confirmUpload()"><i class="ti ti-upload" style="margin-right:5px"></i>Confirmar subida</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><i class="ti ti-circle-check" aria-hidden="true"></i><span id="toast-msg"></span></div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (tab==='login'&&i===0)||(tab==='register'&&i===1)));
+  document.querySelectorAll('.form-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('form-'+tab).classList.add('active');
+}
+
+function doLogin() {
+  var u = document.getElementById('login-user').value;
+  var p = document.getElementById('login-pass').value;
+  if(!u || !p){ showToast('Ingresa usuario y contraseña'); return; }
+  document.getElementById('screen-auth').classList.remove('active');
+  document.getElementById('screen-app').classList.add('active');
+  showToast('Bienvenido, ' + u + ' · Sesión cifrada activa');
+}
+
+function doRegister() {
+  document.querySelectorAll('.form-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('form-verify').classList.add('active');
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  showToast('Código enviado a tu correo electrónico');
+}
+
+function doVerify() {
+  var c = document.getElementById('verify-code').value;
+  if(!c){ showToast('Ingresa el código de verificación'); return; }
+  switchTab('login');
+  showToast('¡Cuenta verificada! Ahora puedes iniciar sesión');
+}
+
+function doLogout() {
+  document.getElementById('screen-app').classList.remove('active');
+  document.getElementById('screen-auth').classList.add('active');
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  switchTab('login');
+}
+
+function navTo(id, el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  var titles = {home:'Inicio',quick:'Acceso rápido',images:'Imágenes',videos:'Videos',audio:'Audios',docs:'Documentos',notes:'Notas',settings:'Ajustes'};
+  document.getElementById('page-title').textContent = titles[id] || id;
+}
+
+function navToById(id) {
+  var items = document.querySelectorAll('.nav-item');
+  var map = ['home','quick','images','videos','audio','docs','notes','settings'];
+  items.forEach((el,i) => el.classList.toggle('active', map[i]===id));
+  navTo(id, null);
+}
+
+function openUpload(){ document.getElementById('upload-modal').classList.add('open'); }
+function closeUpload(){ document.getElementById('upload-modal').classList.remove('open'); }
+function confirmUpload(){ closeUpload(); showToast('Archivo subido y cifrado exitosamente'); }
+
+function previewFile(name){ showToast('Visualizando: ' + name); }
+
+function toggleNoteEditor(){
+  var w = document.getElementById('note-editor-wrap');
+  w.style.display = w.style.display==='none' ? 'block' : 'none';
+}
+
+function saveNote(){ toggleNoteEditor(); showToast('Nota guardada correctamente'); }
+
+function toggleTheme(){
+  document.body.style.background = document.body.style.background==='#F5F2EB' ? '' : '#F5F2EB';
+  document.body.style.color = document.body.style.color==='#1a1814' ? '' : '#1a1814';
+  showToast('Tema cambiado');
+}
+
+function setAccent(c){
+  document.documentElement.style.setProperty('--gold', c);
+  document.documentElement.style.setProperty('--gold-dim', c+'aa');
+  showToast('Color de acento actualizado');
+}
+
+function showToast(msg){
+  var t=document.getElementById('toast');
+  document.getElementById('toast-msg').textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+var gridView=true;
+function toggleView(){
+  gridView=!gridView;
+  showToast(gridView?'Vista en cuadrícula':'Vista en lista');
+}
+</script>

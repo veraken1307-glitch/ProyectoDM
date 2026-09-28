@@ -1,0 +1,156 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.bg {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, #2a2210 0%, var(--bg) 65%);
+  z-index: 0;
+}
+
+.logo {
+  text-align: center;
+  margin-bottom: 2rem;
+  position: relative;
+  z-index: 1;
+}
+
+.lockIcon {
+  width: 56px; height: 56px;
+  margin: 0 auto 1rem;
+  background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  color: #0E0D0B;
+}
+
+.logo h1 {
+  font-size: 2rem;
+  letter-spacing: .08em;
+  color: var(--gold-light);
+}
+
+.logo p {
+  font-size: 13px;
+  color: var(--text-2);
+  letter-spacing: .05em;
+  margin-top: 4px;
+}
+
+.card {
+  background: var(--panel);
+  border: .5px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 2rem 2.25rem;
+  width: 420px;
+  max-width: 95vw;
+  position: relative;
+  z-index: 1;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: .5px solid var(--border);
+  margin-bottom: 1.75rem;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: .6rem;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text-3);
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all .2s;
+}
+
+.tab.active {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.row > * {
+  min-width: 0;
+}
+
+.row select,
+.row input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.error {
+  background: rgba(226,75,74,.1);
+  border: .5px solid rgba(226,75,74,.3);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #E24B4A;
+  margin-bottom: 1rem;
+}
+
+.verifyHdr {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: .5rem;
+}
+
+.verifyHdr p {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.codeInput {
+  letter-spacing: .2em !important;
+  text-align: center !important;
+  font-size: 18px !important;
+}
+
+/* Ocultar flechas en inputs tipo number */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
