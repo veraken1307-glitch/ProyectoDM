@@ -10,7 +10,6 @@ from app.core.config import settings
 from app.core.database import engine, Base
 from app.routers import auth, users, files
 from app.routers import social
-from app.routers import signaling
 
 
 @asynccontextmanager
@@ -37,11 +36,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.FRONTEND_URL,
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -51,7 +46,6 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(files.router)
 app.include_router(social.router)
-app.include_router(signaling.router)
 
 
 @app.get("/", tags=["Estado"])

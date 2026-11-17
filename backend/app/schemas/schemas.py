@@ -196,3 +196,63 @@ class AccountActionRequest(BaseModel):
 
 class ConfirmAccountActionRequest(BaseModel):
     code: str = Field(..., min_length=6, max_length=6)
+
+
+# ── FILE EXTENSIONS & BATCH ───────────────────────────────────
+
+class FileRenameRequest(BaseModel):
+    new_name: str = Field(..., min_length=1, max_length=255)
+
+
+class BatchActionRequest(BaseModel):
+    file_ids: list[int] = Field(..., min_length=1)
+    action: str = Field(..., pattern=r"^(delete|quick_add|quick_remove)$")
+
+
+# ── SHARED LINKS ──────────────────────────────────────────────
+
+class CreateShareRequest(BaseModel):
+    expires_in_hours: int = Field(24, ge=1, le=720)
+    password: Optional[str] = Field(None, max_length=100)
+
+
+class ShareResponse(BaseModel):
+    id: int
+    token: str
+    file_id: int
+    file_name: str
+    expires_at: datetime
+    download_count: int
+    has_password: bool
+    is_expired: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PublicShareInfo(BaseModel):
+    token: str
+    file_name: str
+    category: str
+    size_bytes: int
+    expires_at: datetime
+    is_expired: bool
+    requires_password: bool
+
+
+class PublicDownloadRequest(BaseModel):
+    password: Optional[str] = None
+
+
+# ── AUDIT LOGS ────────────────────────────────────────────────
+
+class ActivityLogResponse(BaseModel):
+    id: int
+    action: str
+    description: str
+    ip_address: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

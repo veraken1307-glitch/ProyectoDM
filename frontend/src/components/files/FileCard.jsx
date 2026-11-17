@@ -1,7 +1,17 @@
-import { useState, useEffect } from 'react'
-import { IconEye, IconDownload, IconTrash, IconBolt, IconX, IconLoader } from '@tabler/icons-react'
+import { useState, useEffect, lazy, Suspense } from 'react'
+import DOMPurify from 'dompurify'
+import {
+  IconEye, IconDownload, IconTrash, IconBolt, IconX,
+  IconLoader, IconEdit, IconLink, IconCheck
+} from '@tabler/icons-react'
 import { useFilesStore } from '../../store'
+import { officeKind, legacyOffice } from './officeKinds'
+import RenameModal from './RenameModal'
+import ShareModal from './ShareModal'
+import AudioPlayer from '../ui/AudioPlayer'
 import styles from './FileCard.module.css'
+
+const OfficePreview = lazy(() => import('./OfficePreview'))
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
@@ -48,6 +58,18 @@ async function fetchBlob(fileId) {
 
 export async function downloadFile(file) {
   const token = localStorage.getItem('access_token')
+  if (file.category === 'note') {
+    const textData = file.note_content || ''
+    const blob = new Blob([textData], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = file.original_name.endsWith('.txt') ? file.original_name : `${file.original_name}.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+    return
+  }
+
   const res = await fetch(`${API_URL}/files/${file.id}/download`, {
     headers: { Authorization: `Bearer ${token}` },
   })
@@ -60,6 +82,7 @@ export async function downloadFile(file) {
 
 function FileViewer({ file, onClose }) {
   const [blobUrl, setBlobUrl] = useState(null)
+  const [blob, setBlob] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -70,14 +93,29 @@ function FileViewer({ file, onClose }) {
     }
     let url = null
     fetchBlob(file.id)
-      .then(blob => {
-        url = URL.createObjectURL(blob)
+      .then(b => {
+        setBlob(b)
+        url = URL.createObjectURL(b)
         setBlobUrl(url)
         setLoading(false)
       })
       .catch(e => { setError(e.message); setLoading(false) })
     return () => { if (url) URL.revokeObjectURL(url) }
   }, [file.id])
+
+  const exportNote = (ext) => {
+    const filename = `${file.original_name || 'nota'}.${ext}`
+    const textData = ext === 'txt' ? (file.note_content || '').replace(/[*#`_>-]/g, '') : (file.note_content || '')
+    const b = new Blob([textData], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(b)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }
 
   const mime = file.mime_type || ''
 
@@ -92,8 +130,35 @@ function FileViewer({ file, onClose }) {
       <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--danger)' }}>⚠️ {error}</div>
     )
     if (file.category === 'note' && file.note_content) return (
-      <div style={{ background: 'var(--card)', borderRadius: 8, padding: '1.25rem', fontSize: 14, color: 'var(--text)', lineHeight: 1.8, maxHeight: '65vh', overflowY: 'auto', whiteSpace: 'pre-wrap' }}>
-        {file.note_content}
+      <div>
+        <div
+          style={{
+            background: 'var(--card)', borderRadius: 8, padding: '1.25rem',
+            fontSize: 14, color: 'var(--text)', lineHeight: 1.8, maxHeight: '60vh',
+            overflowY: 'auto'
+          }}
+          dangerouslySetInnerHTML={{
+            __html: DOMPurify.sanitize(
+              file.note_content
+                .replace(/^### (.*$)/gim, '<h3 style="color:var(--gold-light);margin:10px 0 4px;">$1</h3>')
+                .replace(/^## (.*$)/gim, '<h2 style="color:var(--text);margin:14px 0 6px;">$1</h2>')
+                .replace(/^# (.*$)/gim, '<h1 style="color:var(--gold);margin:16px 0 8px;">$1</h1>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/```([\s\S]*?)```/g, '<pre style="background:var(--bg);padding:10px;border-radius:6px;overflow-x:auto;"><code>$1</code></pre>')
+                .replace(/`([^`]+)`/g, '<code style="background:var(--hover);padding:2px 4px;border-radius:4px;color:var(--gold);">$1</code>')
+                .replace(/\n/g, '<br/>')
+            )
+          }}
+        />
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => exportNote('md')}>
+            <IconDownload size={13} /> Exportar .md
+          </button>
+          <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => exportNote('txt')}>
+            <IconDownload size={13} /> Exportar .txt
+          </button>
+        </div>
       </div>
     )
     if (mime.startsWith('image/')) return (
@@ -103,8 +168,8 @@ function FileViewer({ file, onClose }) {
       <video src={blobUrl} controls style={{ width: '100%', maxHeight: '65vh', borderRadius: 8 }} />
     )
     if (mime.startsWith('audio/')) return (
-      <div style={{ padding: '2rem 0' }}>
-        <audio src={blobUrl} controls style={{ width: '100%' }} />
+      <div style={{ padding: '2rem 1rem', display: 'flex', justifyContent: 'center' }}>
+        <AudioPlayer src={blobUrl} fileName={file.original_name} />
       </div>
     )
     if (mime === 'application/pdf') return (
@@ -113,10 +178,18 @@ function FileViewer({ file, onClose }) {
     if (mime === 'text/plain') return (
       <iframe src={blobUrl} title={file.original_name} style={{ width: '100%', height: '65vh', border: 'none', borderRadius: 8 }} />
     )
+    const kind = officeKind(file)
+    if (kind) return (
+      <Suspense fallback={<div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-3)' }}>Cargando visor...</div>}>
+        <OfficePreview kind={kind} blob={blob} />
+      </Suspense>
+    )
     return (
       <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-2)' }}>
         <span style={{ fontSize: 48, display: 'block', marginBottom: 12 }}>{ICONS[file.category]?.emoji}</span>
-        <p>Vista previa no disponible para este tipo de archivo.</p>
+        <p>{legacyOffice(file)
+          ? 'Los formatos antiguos de Office (.doc, .xls, .ppt) no tienen vista previa. Descárgalo, o guárdalo como .docx, .xlsx o .pptx para verlo aquí.'
+          : 'Vista previa no disponible para este tipo de archivo.'}</p>
         <button className="btn-primary" style={{ marginTop: 16 }} onClick={() => downloadFile(file)}>
           <IconDownload size={15} /> Descargar
         </button>
@@ -126,7 +199,7 @@ function FileViewer({ file, onClose }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" style={{ width: 720, maxWidth: '95vw' }} onClick={e => e.stopPropagation()}>
+      <div className="modal" style={{ width: officeKind(file) ? 980 : 720, maxWidth: '95vw' }} onClick={e => e.stopPropagation()}>
         <div className="modal-hdr">
           <h3 style={{ fontSize: '1rem', fontFamily: 'DM Sans', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 550 }}>
             {ICONS[file.category]?.emoji} {file.original_name}
@@ -147,53 +220,79 @@ function FileViewer({ file, onClose }) {
   )
 }
 
-export function FileCard({ file }) {
+export function FileCard({ file, selected = false, onToggleSelect }) {
   const [showViewer, setShowViewer] = useState(false)
+  const [showRename, setShowRename] = useState(false)
+  const [showShare, setShowShare] = useState(false)
   const { deleteFile, toggleQuick } = useFilesStore()
   const meta = ICONS[file.category] || ICONS.document
 
   return (
     <>
-      <div className={styles.card} onClick={() => setShowViewer(true)}>
+      <div className={`${styles.card} ${selected ? styles.cardSelected : ''}`} onClick={() => setShowViewer(true)}>
+        {onToggleSelect && (
+          <div className={styles.checkWrapper} onClick={e => { e.stopPropagation(); onToggleSelect(file) }}>
+            <div className={`${styles.checkCircle} ${selected ? styles.checkCircleActive : ''}`}>
+              {selected && <IconCheck size={13} color="#0E0D0B" stroke={3} />}
+            </div>
+          </div>
+        )}
         <div className={styles.thumb} style={{ background: `${meta.color}18` }}>
           <span style={{ fontSize: 32 }}>{meta.emoji}</span>
         </div>
         <div className={styles.actions} onClick={e => e.stopPropagation()}>
           <button className={styles.miniBtn} onClick={() => setShowViewer(true)} title="Ver"><IconEye size={13} /></button>
+          <button className={styles.miniBtn} onClick={() => setShowRename(true)} title="Renombrar en línea"><IconEdit size={13} /></button>
+          <button className={styles.miniBtn} onClick={() => setShowShare(true)} title="Compartir enlace"><IconLink size={13} /></button>
           <button className={styles.miniBtn} onClick={() => downloadFile(file)} title="Descargar"><IconDownload size={13} /></button>
           <button className={styles.miniBtn} onClick={() => toggleQuick(file.id)} title="Acceso rápido"><IconBolt size={13} /></button>
           <button className={`${styles.miniBtn} ${styles.danger}`} onClick={() => deleteFile(file.id)} title="Eliminar"><IconTrash size={13} /></button>
         </div>
         <div className={styles.info}>
-          <div className={styles.name}>{file.original_name}</div>
+          <div className={styles.name} title={file.original_name}>{file.original_name}</div>
           <div className={styles.meta}>{formatSize(file.size_bytes)} · {formatDate(file.created_at)}</div>
         </div>
       </div>
       {showViewer && <FileViewer file={file} onClose={() => setShowViewer(false)} />}
+      {showRename && <RenameModal file={file} onClose={() => setShowRename(false)} />}
+      {showShare && <ShareModal file={file} onClose={() => setShowShare(false)} />}
     </>
   )
 }
 
-export function FileRow({ file }) {
+export function FileRow({ file, selected = false, onToggleSelect }) {
   const [showViewer, setShowViewer] = useState(false)
+  const [showRename, setShowRename] = useState(false)
+  const [showShare, setShowShare] = useState(false)
   const { deleteFile, toggleQuick } = useFilesStore()
   const meta = ICONS[file.category] || ICONS.document
 
   return (
     <>
-      <div className={styles.row} onClick={() => setShowViewer(true)}>
+      <div className={`${styles.row} ${selected ? styles.cardSelected : ''}`} onClick={() => setShowViewer(true)}>
+        {onToggleSelect && (
+          <div onClick={e => { e.stopPropagation(); onToggleSelect(file) }} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+            <div className={`${styles.checkCircle} ${selected ? styles.checkCircleActive : ''}`}>
+              {selected && <IconCheck size={13} color="#0E0D0B" stroke={3} />}
+            </div>
+          </div>
+        )}
         <span style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{meta.emoji}</span>
-        <span className={styles.rowName}>{file.original_name}</span>
+        <span className={styles.rowName} title={file.original_name}>{file.original_name}</span>
         <span className={styles.rowSize}>{formatSize(file.size_bytes)}</span>
         <span className={styles.rowDate}>{formatDate(file.created_at)}</span>
         <div className={styles.rowActions} onClick={e => e.stopPropagation()}>
           <button className={styles.rowBtn} onClick={() => setShowViewer(true)} title="Ver"><IconEye size={15} /></button>
+          <button className={styles.rowBtn} onClick={() => setShowRename(true)} title="Renombrar en línea"><IconEdit size={15} /></button>
+          <button className={styles.rowBtn} onClick={() => setShowShare(true)} title="Compartir enlace"><IconLink size={15} /></button>
           <button className={styles.rowBtn} onClick={() => downloadFile(file)} title="Descargar"><IconDownload size={15} /></button>
           <button className={styles.rowBtn} onClick={() => toggleQuick(file.id)} title="Acceso rápido"><IconBolt size={15} /></button>
           <button className={`${styles.rowBtn} ${styles.danger}`} onClick={() => deleteFile(file.id)} title="Eliminar"><IconTrash size={15} /></button>
         </div>
       </div>
       {showViewer && <FileViewer file={file} onClose={() => setShowViewer(false)} />}
+      {showRename && <RenameModal file={file} onClose={() => setShowRename(false)} />}
+      {showShare && <ShareModal file={file} onClose={() => setShowShare(false)} />}
     </>
   )
 }

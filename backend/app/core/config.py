@@ -6,12 +6,17 @@ from pydantic_settings import BaseSettings
 from pathlib import Path
 
 
+# Formatos de Office que siempre se aceptan (además de ALLOWED_EXTENSIONS del .env)
+OFFICE_EXTENSIONS = {"docx", "xlsx", "pptx", "csv", "doc", "xls", "ppt"}
+
+
 class Settings(BaseSettings):
     # App
     APP_NAME: str = "Baúl Privado"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
     FRONTEND_URL: str = "http://localhost:5173"
+    EXTRA_CORS_ORIGINS: str = ""   # separados por coma; la app de escritorio usa "null"
 
     # Modo local: sin correo, sin servicios externos.
     # Los usuarios se verifican solos al registrarse y los códigos
@@ -47,6 +52,11 @@ class Settings(BaseSettings):
         case_sensitive = True
 
     @property
+    def cors_origins(self) -> list:
+        base = [self.FRONTEND_URL, "http://localhost:5173", "http://127.0.0.1:5173"]
+        return base + [o.strip() for o in self.EXTRA_CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
     def upload_path(self) -> Path:
         return Path(self.UPLOAD_DIR)
 
@@ -56,7 +66,8 @@ class Settings(BaseSettings):
 
     @property
     def allowed_extensions_set(self) -> set:
-        return set(self.ALLOWED_EXTENSIONS.split(","))
+        base = {e.strip().lower() for e in self.ALLOWED_EXTENSIONS.split(",") if e.strip()}
+        return base | OFFICE_EXTENSIONS
 
     @property
     def max_file_size_bytes(self) -> int:

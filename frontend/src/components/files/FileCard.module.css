@@ -11,6 +11,33 @@
   border-color: var(--border-h);
   transform: translateY(-2px);
 }
+.cardSelected {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 12px rgba(201,168,76,0.2);
+}
+
+.checkWrapper {
+  position: absolute;
+  top: 8px; left: 8px;
+  z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+}
+.checkCircle {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-h);
+  background: rgba(14,13,11,0.7);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.15s;
+  color: #0E0D0B;
+}
+.checkCircle:hover {
+  border-color: var(--gold);
+}
+.checkCircleActive {
+  background: var(--gold);
+  border-color: var(--gold);
+}
 
 .thumb {
   height: 90px;

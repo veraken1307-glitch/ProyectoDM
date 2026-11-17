@@ -1,0 +1,28 @@
+{
+  "name": "baul-privado-desktop",
+  "version": "1.0.0",
+  "description": "Baúl Privado - app de escritorio",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ec.utm.baulprivado",
+    "productName": "Baul Privado",
+    "directories": { "output": "release" },
+    "files": ["main.js", "package.json"],
+    "extraResources": [
+      { "from": "../backend/dist/baul-backend", "to": "backend" },
+      { "from": "../frontend/dist", "to": "frontend" }
+    ],
+    "win": { "target": "nsis" },
+    "nsis": { "artifactName": "BaulPrivado-Setup-${version}.${ext}" },
+    "linux": { "target": "AppImage", "category": "Utility" }
+  }
+}

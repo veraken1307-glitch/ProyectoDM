@@ -16,11 +16,13 @@ from ..core.config import settings
 from ..core.database import get_db
 from ..core.dependencies import get_current_user
 from ..core.security import verify_password, hash_password
-from ..models.models import User, File as FileModel, FileCategory, VerificationCode
+from ..core.activity import record_activity
+from ..models.models import User, File as FileModel, FileCategory, VerificationCode, ActivityLog
 from ..schemas.schemas import (
     UserPublic, UserUpdateRequest,
     ChangePasswordRequest, StorageStats, MessageResponse,
     AccountActionRequest, ConfirmAccountActionRequest,
+    ActivityLogResponse,
 )
 
 router = APIRouter(prefix="/users", tags=["Usuarios"])
@@ -138,6 +140,7 @@ def change_password(
         raise HTTPException(status_code=400, detail="La nueva contraseña es demasiado corta.")
     current_user.hashed_password = hash_password(body.new_password)
     db.commit()
+    record_activity(db, current_user.id, "password_change", "Contraseña de la cuenta actualizada exitosamente")
     return {"message": "Contraseña actualizada correctamente."}
 
 
@@ -303,3 +306,33 @@ def confirm_delete_account(
     db.delete(current_user)
     db.commit()
     return {"message": "Cuenta eliminada permanentemente."}
+
+
+# ── Historial de actividad (Auditoría) ───────────────────────────
+
+@router.get("/me/activity", response_model=list[ActivityLogResponse])
+def get_my_activity(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Devuelve los eventos recientes de auditoría de la cuenta."""
+    logs = (
+        db.query(ActivityLog)
+        .filter(ActivityLog.user_id == current_user.id)
+        .order_by(ActivityLog.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return logs
+
+
+@router.delete("/me/activity", response_model=MessageResponse)
+def clear_my_activity(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Limpia el historial de actividad del usuario."""
+    db.query(ActivityLog).filter(ActivityLog.user_id == current_user.id).delete()
+    db.commit()
+    return {"message": "Historial de actividad vaciado."}

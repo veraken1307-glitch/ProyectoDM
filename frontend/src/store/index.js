@@ -119,6 +119,25 @@ export const useFilesStore = create((set, get) => ({
     set((s) => ({ files: s.files.filter((f) => f.id !== id) }))
   },
 
+  renameFile: async (id, newName) => {
+    const { data } = await filesAPI.rename(id, newName)
+    set((s) => ({
+      files: s.files.map((f) => (f.id === id ? data : f)),
+      quickFiles: s.quickFiles.map((q) => (q.file?.id === id ? { ...q, file: data } : q)),
+    }))
+    return data
+  },
+
+  batchAction: async (fileIds, action) => {
+    await filesAPI.batchAction(fileIds, action)
+    if (action === 'delete') {
+      const setIds = new Set(fileIds)
+      set((s) => ({ files: s.files.filter((f) => !setIds.has(f.id)) }))
+    }
+    await get().fetchQuick()
+    await get().fetchStorage()
+  },
+
   toggleQuick: async (id) => {
     await filesAPI.toggleQuick(id)
     await get().fetchQuick()

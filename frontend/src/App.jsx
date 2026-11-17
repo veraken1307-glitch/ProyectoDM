@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store'
 import AuthPage from './pages/Auth'
 import DashboardLayout from './components/layout/DashboardLayout'
@@ -9,6 +9,9 @@ import QuickPage from './pages/QuickPage'
 import SettingsPage from './pages/SettingsPage'
 import TrashPage from './pages/TrashPage'
 import MessagesPage from './pages/MessagesPage'
+
+// En la app de escritorio la página se abre con file://, por eso se usa HashRouter
+const Router = import.meta.env.MODE === 'desktop' ? HashRouter : BrowserRouter
 
 function ProtectedRoute({ children }) {
   const { user } = useAuthStore()
@@ -25,7 +28,7 @@ export default function App() {
   useEffect(() => { init() }, [])
 
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/login"  element={<PublicRoute><AuthPage /></PublicRoute>} />
         <Route path="/verify" element={<PublicRoute><AuthPage /></PublicRoute>} />
@@ -43,6 +46,6 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-    </BrowserRouter>
+    </Router>
   )
 }

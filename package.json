@@ -1,0 +1,19 @@
+{
+  "name": "proyectodm",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/veraken1307-glitch/ProyectoDM.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/veraken1307-glitch/ProyectoDM/issues"
+  },
+  "homepage": "https://github.com/veraken1307-glitch/ProyectoDM#readme"
+}

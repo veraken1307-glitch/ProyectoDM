@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Optional, List
 
-from datetime import datetime, timezone as tz
+from datetime import datetime, timezone as tz, timedelta
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
@@ -18,10 +18,13 @@ from ..core.config import settings
 from ..core.database import get_db
 from ..core.dependencies import get_current_user
 from ..core.encryption import encrypt_file, decrypt_file
-from ..models.models import File as FileModel, FileCategory, QuickAccess, User
+from ..core.security import hash_password
+from ..core.activity import record_activity
+from ..models.models import File as FileModel, FileCategory, QuickAccess, User, SharedLink
 from ..schemas.schemas import (
     FileResponse, FileListResponse, NoteCreateRequest,
     NoteUpdateRequest, QuickAccessResponse, MessageResponse,
+    FileRenameRequest, BatchActionRequest, CreateShareRequest, ShareResponse,
 )
 
 router = APIRouter(prefix="/files", tags=["Archivos"])
@@ -34,7 +37,9 @@ EXTENSION_TO_CATEGORY = {
     "mp3": FileCategory.audio,  "wav": FileCategory.audio,
     "m4a": FileCategory.audio,  "ogg": FileCategory.audio,
     "pdf": FileCategory.document, "docx": FileCategory.document,
-    "xlsx": FileCategory.document,
+    "xlsx": FileCategory.document, "pptx": FileCategory.document,
+    "csv": FileCategory.document,  "doc":  FileCategory.document,
+    "xls": FileCategory.document,  "ppt":  FileCategory.document,
     "txt": FileCategory.note,   "md": FileCategory.note,
 }
 
@@ -95,6 +100,7 @@ async def _save_file(file: UploadFile, category: Optional[str], user_id: int, db
     db.add(db_file)
     db.commit()
     db.refresh(db_file)
+    record_activity(db, user_id, "upload_file", f"Subió archivo '{db_file.original_name}'")
     return db_file
 
 
@@ -215,6 +221,7 @@ def restore_file(
         raise HTTPException(status_code=404, detail="Archivo no encontrado en la papelera.")
     f.deleted_at = None
     db.commit()
+    record_activity(db, current_user.id, "restore_file", f"Restauró '{f.original_name}' de la papelera")
     return {"message": f"'{f.original_name}' restaurado correctamente."}
 
 
@@ -239,9 +246,11 @@ def delete_permanent(
         if file_path.exists():
             file_path.unlink()
 
+    name = f.original_name
     db.delete(f)
     db.commit()
-    return {"message": f"'{f.original_name}' eliminado definitivamente."}
+    record_activity(db, current_user.id, "permanent_delete", f"Eliminó definitivamente '{name}'")
+    return {"message": f"'{name}' eliminado definitivamente."}
 
 # ── Visualización inline ──────────────────────────────────────
 
@@ -324,10 +333,10 @@ def delete_file(
     current_user: User = Depends(get_current_user),
 ):
     """Mueve el archivo a la papelera (soft delete). No lo elimina físicamente."""
-    from datetime import datetime, timezone
     db_file = _get_file_or_404(file_id, current_user.id, db)
-    db_file.deleted_at = datetime.now(timezone.utc)
+    db_file.deleted_at = datetime.now(tz.utc)
     db.commit()
+    record_activity(db, current_user.id, "delete_file", f"Movió '{db_file.original_name}' a la papelera")
     return {"message": f"'{db_file.original_name}' movido a la papelera."}
 
 
@@ -351,6 +360,7 @@ def create_note(
     db.add(note)
     db.commit()
     db.refresh(note)
+    record_activity(db, current_user.id, "create_note", f"Creó la nota '{note.original_name}'")
     return note
 
 
@@ -371,6 +381,7 @@ def update_note(
         note.size_bytes = len(body.content.encode())
     db.commit()
     db.refresh(note)
+    record_activity(db, current_user.id, "update_note", f"Actualizó la nota '{note.original_name}'")
     return note
 
 # ── Acceso rápido ─────────────────────────────────────────────
@@ -395,4 +406,179 @@ def toggle_quick_access(
         db.add(qa)
         db.commit()
         return {"message": "Añadido al acceso rápido."}
+
+
+# ── Renombrar archivo en línea ────────────────────────────────
+
+@router.patch("/{file_id}/rename", response_model=FileResponse)
+def rename_file(
+    file_id: int,
+    body: FileRenameRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_file = _get_file_or_404(file_id, current_user.id, db)
+    old_name = db_file.original_name
+    new_name = body.new_name.strip()
+    if not new_name:
+        raise HTTPException(status_code=400, detail="El nombre no puede estar vacío.")
+
+    # Si el archivo original tenía extensión y el nuevo nombre no la tiene, conservar extensión
+    if "." in old_name and "." not in new_name and db_file.category != FileCategory.note:
+        ext = old_name.rsplit(".", 1)[-1]
+        new_name = f"{new_name}.{ext}"
+
+    db_file.original_name = new_name
+    db.commit()
+    db.refresh(db_file)
+    record_activity(db, current_user.id, "rename_file", f"Renombró '{old_name}' a '{new_name}'")
+    return db_file
+
+
+# ── Acciones en lote ──────────────────────────────────────────
+
+@router.post("/batch", response_model=MessageResponse)
+def batch_action(
+    body: BatchActionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    files = db.query(FileModel).filter(
+        FileModel.id.in_(body.file_ids),
+        FileModel.owner_id == current_user.id,
+    ).all()
+
+    if not files:
+        raise HTTPException(status_code=404, detail="No se encontraron archivos válidos.")
+
+    now = datetime.now(tz.utc)
+
+    if body.action == "delete":
+        count = 0
+        for f in files:
+            if not f.deleted_at:
+                f.deleted_at = now
+                count += 1
+        db.commit()
+        record_activity(db, current_user.id, "batch_delete", f"Movió {count} archivos a la papelera")
+        return {"message": f"{count} archivos movidos a la papelera."}
+
+    elif body.action == "quick_add":
+        count = 0
+        for f in files:
+            existing = db.query(QuickAccess).filter(
+                QuickAccess.user_id == current_user.id,
+                QuickAccess.file_id == f.id,
+            ).first()
+            if not existing:
+                db.add(QuickAccess(user_id=current_user.id, file_id=f.id))
+                count += 1
+        db.commit()
+        record_activity(db, current_user.id, "batch_quick_add", f"Agregó {count} archivos a acceso rápido")
+        return {"message": f"{count} archivos agregados a acceso rápido."}
+
+    elif body.action == "quick_remove":
+        deleted = db.query(QuickAccess).filter(
+            QuickAccess.user_id == current_user.id,
+            QuickAccess.file_id.in_([f.id for f in files]),
+        ).delete(synchronize_session=False)
+        db.commit()
+        record_activity(db, current_user.id, "batch_quick_remove", f"Quitó {deleted} archivos de acceso rápido")
+        return {"message": f"{deleted} archivos quitados de acceso rápido."}
+
+    raise HTTPException(status_code=400, detail="Acción en lote no soportada.")
+
+
+# ── Enlaces compartidos temporales ─────────────────────────────
+
+@router.post("/{file_id}/share", response_model=ShareResponse)
+def create_share_link(
+    file_id: int,
+    body: CreateShareRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_file = _get_file_or_404(file_id, current_user.id, db)
+    if db_file.deleted_at:
+        raise HTTPException(status_code=400, detail="No se puede compartir un archivo en la papelera.")
+
+    token = f"{uuid.uuid4().hex}{uuid.uuid4().hex[:8]}"
+    expires_at = datetime.now(tz.utc) + timedelta(hours=body.expires_in_hours)
+
+    pwd_hash = hash_password(body.password) if body.password else None
+
+    share = SharedLink(
+        token=token,
+        file_id=db_file.id,
+        user_id=current_user.id,
+        expires_at=expires_at,
+        password_hash=pwd_hash,
+        download_count=0,
+    )
+    db.add(share)
+    db.commit()
+    db.refresh(share)
+
+    record_activity(db, current_user.id, "create_share", f"Creó enlace temporal para '{db_file.original_name}'")
+
+    return ShareResponse(
+        id=share.id,
+        token=share.token,
+        file_id=share.file_id,
+        file_name=db_file.original_name,
+        expires_at=share.expires_at,
+        download_count=share.download_count,
+        has_password=bool(share.password_hash),
+        is_expired=share.expires_at < datetime.now(tz.utc),
+        created_at=share.created_at,
+    )
+
+
+@router.get("/{file_id}/shares", response_model=List[ShareResponse])
+def list_file_shares(
+    file_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_file = _get_file_or_404(file_id, current_user.id, db)
+    shares = db.query(SharedLink).filter(
+        SharedLink.file_id == db_file.id,
+        SharedLink.user_id == current_user.id,
+    ).order_by(SharedLink.created_at.desc()).all()
+
+    now = datetime.now(tz.utc)
+    return [
+        ShareResponse(
+            id=s.id,
+            token=s.token,
+            file_id=s.file_id,
+            file_name=db_file.original_name,
+            expires_at=s.expires_at,
+            download_count=s.download_count,
+            has_password=bool(s.password_hash),
+            is_expired=s.expires_at.replace(tzinfo=tz.utc) < now if s.expires_at.tzinfo is None else s.expires_at < now,
+            created_at=s.created_at,
+        )
+        for s in shares
+    ]
+
+
+@router.delete("/shares/{share_id}", response_model=MessageResponse)
+def revoke_share(
+    share_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    share = db.query(SharedLink).filter(
+        SharedLink.id == share_id,
+        SharedLink.user_id == current_user.id,
+    ).first()
+    if not share:
+        raise HTTPException(status_code=404, detail="Enlace no encontrado.")
+
+    db.delete(share)
+    db.commit()
+    record_activity(db, current_user.id, "revoke_share", f"Revocó enlace temporal #{share_id}")
+    return {"message": "Enlace compartido revocado."}
+
  

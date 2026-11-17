@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  // En modo desktop los archivos se cargan desde disco (file://), por eso rutas relativas
+  base: mode === 'desktop' ? './' : '/',
   server: {
     port: 5173,
     host: 'localhost',
@@ -14,4 +16,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

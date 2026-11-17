@@ -229,3 +229,34 @@ class ChatPreference(Base):
                              onupdate=lambda: datetime.now(timezone.utc))
     user         = relationship("User")
     conversation = relationship("Conversation")
+
+
+# ── Enlaces compartidos temporales ──────────────────────────────
+
+class SharedLink(Base):
+    __tablename__ = "shared_links"
+    id             = Column(Integer, primary_key=True, index=True)
+    token          = Column(String(64), unique=True, index=True, nullable=False)
+    file_id        = Column(Integer, ForeignKey("files.id", ondelete="CASCADE"), nullable=False)
+    user_id        = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    expires_at     = Column(DateTime, nullable=False)
+    download_count = Column(Integer, default=0, nullable=False)
+    password_hash  = Column(String(255), nullable=True)
+    created_at     = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    file = relationship("File")
+    user = relationship("User")
+
+
+# ── Historial de actividad (Auditoría) ───────────────────────────
+
+class ActivityLog(Base):
+    __tablename__ = "activity_logs"
+    id          = Column(Integer, primary_key=True, index=True)
+    user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    action      = Column(String(50), nullable=False)
+    description = Column(String(255), nullable=False)
+    ip_address  = Column(String(50), nullable=True)
+    created_at  = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+    user = relationship("User")

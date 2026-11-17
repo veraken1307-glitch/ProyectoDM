@@ -40,3 +40,16 @@ dist/
 # ── Sistema operativo ──
 .DS_Store
 Thumbs.db
+
+# --- App de escritorio ---
+desktop/node_modules/
+desktop/release/
+backend/dist/
+backend/build/
+backend/.venv-build/
+backend/*.spec
+frontend/dist/
+
+# Estos SÍ se suben (las reglas de arriba los ocultarían)
+!.env.desktop
+!desktop/build/

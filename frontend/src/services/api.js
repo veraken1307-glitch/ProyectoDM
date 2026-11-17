@@ -29,7 +29,7 @@ api.interceptors.response.use(
           return api(original)
         } catch {
           localStorage.clear()
-          window.location.href = '/login'
+          window.location.href = import.meta.env.MODE === 'desktop' ? '#/login' : '/login'
         }
       }
     }

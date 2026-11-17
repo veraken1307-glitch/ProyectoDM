@@ -1,19 +1,47 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuthStore } from '../store'
-import { useCall } from '../components/layout/CallContext'
 import api from '../services/api'
 import { formatDate } from '../components/files/FileCard'
 import {
   IconSearch, IconPlus, IconSend, IconUserPlus, IconUsers,
   IconX, IconCheck, IconTrash, IconChevronLeft, IconMoodSmile,
-  IconPaperclip, IconDownload, IconEye, IconFile, IconMicrophone, IconCamera,
-  IconPhone, IconVideo
+  IconPaperclip, IconDownload, IconEye, IconFile, IconMicrophone, IconCamera
 } from '@tabler/icons-react'
 import EmojiPicker from 'emoji-picker-react'
 import Toast from '../components/ui/Toast'
+import AudioPlayer from '../components/ui/AudioPlayer'
 import styles from './Dashboard.module.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+
+function getDayGroupLabel(isoDate) {
+  if (!isoDate) return ''
+  const d = new Date(isoDate)
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  const isSameDay = (d1, d2) =>
+    d1.getFullYear() === d2.getFullYear() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getDate() === d2.getDate()
+
+  if (isSameDay(d, today)) return 'Hoy'
+  if (isSameDay(d, yesterday)) return 'Ayer'
+
+  const months = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  ]
+  const day = d.getDate()
+  const month = months[d.getMonth()]
+  const year = d.getFullYear()
+
+  if (year === today.getFullYear()) {
+    return `${day} de ${month}`
+  }
+  return `${day} de ${month}, ${year}`
+}
 
 function Avatar({ user, size = 32 }) {
   const [src, setSrc] = useState(null)
@@ -37,20 +65,32 @@ function SharedFileMessage({ msg, isMe }) {
   const [loading, setLoading] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
   const mime = msg.file_mime || ''
+  const isAudio = mime.startsWith('audio/') || msg.file_name?.endsWith('.webm') || msg.file_name?.includes('nota_voz')
 
   const loadBlob = async () => {
     if (blobUrl) return blobUrl
     setLoading(true)
-    const token = localStorage.getItem('access_token')
-    const res = await fetch(`${API_URL}/social/messages/${msg.id}/file`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    setBlobUrl(url)
-    setLoading(false)
-    return url
+    try {
+      const token = localStorage.getItem('access_token')
+      const res = await fetch(`${API_URL}/social/messages/${msg.id}/file`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      setBlobUrl(url)
+      setLoading(false)
+      return url
+    } catch {
+      setLoading(false)
+      return null
+    }
   }
+
+  useEffect(() => {
+    if (isAudio && !blobUrl) {
+      loadBlob()
+    }
+  }, [msg.id, isAudio])
 
   const handleView = async () => {
     await loadBlob()
@@ -59,12 +99,34 @@ function SharedFileMessage({ msg, isMe }) {
 
   const handleDownload = async () => {
     const url = await loadBlob()
+    if (!url) return
     const a = document.createElement('a')
     a.href = url; a.download = msg.file_name || 'archivo'; a.click()
   }
 
   const FILE_ICONS = { 'image': '🖼️', 'video': '🎬', 'audio': '🎵', 'application/pdf': '📄' }
   const icon = Object.entries(FILE_ICONS).find(([k]) => mime.startsWith(k))?.[1] || '📄'
+
+  // Si es nota de voz o audio, mostrar reproductor visual enriquecido
+  if (isAudio) {
+    return (
+      <div style={{
+        background: isMe ? 'linear-gradient(135deg,var(--gold-dim),var(--gold))' : 'var(--card)',
+        borderRadius: isMe ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
+        padding: '10px 14px',
+        border: '0.5px solid var(--border)',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
+      }}>
+        {loading || !blobUrl ? (
+          <div style={{ fontSize: 12, color: isMe ? '#0E0D0B' : 'var(--text-3)', padding: '6px 4px' }}>
+            🎵 Cargando nota de voz...
+          </div>
+        ) : (
+          <AudioPlayer src={blobUrl} fileName={msg.file_name} isMe={isMe} />
+        )}
+      </div>
+    )
+  }
 
   return (
     <>
@@ -95,9 +157,8 @@ function SharedFileMessage({ msg, isMe }) {
             </div>
             {mime.startsWith('image/') && <img src={blobUrl} alt="" style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8, display: 'block', margin: '0 auto' }} />}
             {mime.startsWith('video/') && <video src={blobUrl} controls style={{ width: '100%', maxHeight: '65vh', borderRadius: 8 }} />}
-            {mime.startsWith('audio/') && <audio src={blobUrl} controls style={{ width: '100%', marginTop: 20 }} />}
             {mime === 'application/pdf' && <iframe src={blobUrl} style={{ width: '100%', height: '65vh', border: 'none', borderRadius: 8 }} />}
-            {!mime.startsWith('image/') && !mime.startsWith('video/') && !mime.startsWith('audio/') && mime !== 'application/pdf' && (
+            {!mime.startsWith('image/') && !mime.startsWith('video/') && mime !== 'application/pdf' && (
               <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-2)' }}>
                 <p>Vista previa no disponible.</p>
                 <button className="btn-primary" style={{ marginTop: 12 }} onClick={handleDownload}><IconDownload size={14} /> Descargar</button>
@@ -131,6 +192,9 @@ export default function MessagesPage() {
   const [toast, setToast] = useState(null)
   const [prefs, setPrefs] = useState({ bg_color: '#0E0D0B', msg_color: '#C9A84C', nickname: '' })
   const [showPrefs, setShowPrefs] = useState(false)
+  const [showChatSearch, setShowChatSearch] = useState(false)
+  const [chatSearchQuery, setChatSearchQuery] = useState('')
+  const [chatSearchFilter, setChatSearchFilter] = useState('all') // 'all' | 'files'
   const [lastMsgId, setLastMsgId] = useState(null)
   const messagesEndRef = useRef(null)
   const pollRef = useRef(null)
@@ -150,8 +214,6 @@ export default function MessagesPage() {
   const videoTimerRef = useRef(null)
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
-
-  const { startCall, registerConversations } = useCall()
 
   const [showProfile, setShowProfile] = useState(false)
   const [profileData, setProfileData] = useState(null)
@@ -182,9 +244,6 @@ export default function MessagesPage() {
       if (activeConvRef.current) fetchMessagesSilent(activeConvRef.current.id)
     }, 2000)
 
-    // Escuchar llamadas entrantes en todas las conversaciones activas
-    // Re-conectar cuando cambian las conversaciones (se inicia más abajo al cargarlas)
-
     return () => {
       clearInterval(pollRef.current)
     }
@@ -204,7 +263,6 @@ export default function MessagesPage() {
     try {
       const { data } = await api.get('/social/conversations')
       setConversations(data)
-      registerConversations(data)   // alimentar contexto global para lookup de otherUser
     } catch {}
   }
   const fetchFriends = async () => {
@@ -483,12 +541,6 @@ export default function MessagesPage() {
     catch (e) { flash(e.response?.data?.detail || 'Error.', 'error') }
   }
 
-  const startCallFn = (type) => {
-    if (!activeConv) return
-    const other = activeConv.participants?.[0]
-    startCall(activeConv.id, other, type)
-  }
-
   const convName = (conv) => {
     if (conv.type === 'group') return conv.group_name || `Grupo ${conv.group_id}`
     if (conv.id === activeConv?.id && prefs.nickname) return prefs.nickname
@@ -602,61 +654,161 @@ export default function MessagesPage() {
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text)' }}>{convName(activeConv)}</div>
               <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{activeConv.type === 'group' ? 'Grupo' : 'Mensaje directo'}</div>
             </div>
+            {/* Buscador interno de conversación */}
+            <button
+              onClick={() => { setShowChatSearch(prev => !prev); setChatSearchQuery('') }}
+              style={{ background: 'none', border: 'none', color: showChatSearch ? 'var(--gold)' : 'var(--text-3)', cursor: 'pointer', padding: 6 }}
+              title="Buscar mensajes o archivos en este chat"
+            >
+              <IconSearch size={18} />
+            </button>
             <button onClick={() => setShowPrefs(!showPrefs)}
               style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 6 }}
               title="Personalizar chat">
               ⚙️
             </button>
-            {activeConv.type === 'direct' && (
-              <>
-                <button onClick={() => startCallFn('audio')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 6 }}
-                  title="Llamada de voz">
-                  <IconPhone size={18} />
-                </button>
-                <button onClick={() => startCallFn('video')}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 6 }}
-                  title="Videollamada">
-                  <IconVideo size={18} />
-                </button>
-              </>
-            )}
           </div>
 
+          {/* Barra del Buscador Interno */}
+          {showChatSearch && (
+            <div style={{
+              padding: '8px 14px', background: 'var(--panel)', borderBottom: '.5px solid var(--border)',
+              display: 'flex', alignItems: 'center', gap: 10, animation: 'fadeIn .15s ease'
+            }}>
+              <IconSearch size={15} color="var(--text-3)" />
+              <input
+                value={chatSearchQuery}
+                onChange={e => setChatSearchQuery(e.target.value)}
+                placeholder="Buscar texto o archivos compartidos..."
+                style={{
+                  flex: 1, background: 'var(--card)', border: '.5px solid var(--border)',
+                  borderRadius: 'var(--r)', padding: '5px 10px', fontSize: 12, color: 'var(--text)', outline: 'none'
+                }}
+                autoFocus
+              />
+              <div style={{ display: 'flex', background: 'var(--card)', borderRadius: 6, padding: 2, border: '.5px solid var(--border)' }}>
+                <button
+                  type="button"
+                  onClick={() => setChatSearchFilter('all')}
+                  style={{
+                    border: 'none', background: chatSearchFilter === 'all' ? 'var(--gold)' : 'transparent',
+                    color: chatSearchFilter === 'all' ? '#0E0D0B' : 'var(--text-3)',
+                    borderRadius: 4, padding: '2px 8px', fontSize: 11, cursor: 'pointer', fontWeight: 600
+                  }}
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatSearchFilter('files')}
+                  style={{
+                    border: 'none', background: chatSearchFilter === 'files' ? 'var(--gold)' : 'transparent',
+                    color: chatSearchFilter === 'files' ? '#0E0D0B' : 'var(--text-3)',
+                    borderRadius: 4, padding: '2px 8px', fontSize: 11, cursor: 'pointer', fontWeight: 600
+                  }}
+                >
+                  Archivos
+                </button>
+              </div>
+              <button
+                onClick={() => { setShowChatSearch(false); setChatSearchQuery('') }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 4 }}
+                title="Cerrar búsqueda"
+              >
+                <IconX size={15} />
+              </button>
+            </div>
+          )}
+
           <div style={{ flex: 1, overflowY: 'auto', padding: '1rem', display: 'flex', flexDirection: 'column', gap: 8, background: prefs.bg_color, transition: 'background .3s', minHeight: 0 }}>
-            {messages.map(m => {
-              if (m.type === 'system') return (
-                <div key={m.id} style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
-                  <div style={{ background: 'rgba(201,168,76,0.10)', border: '0.5px solid rgba(201,168,76,0.25)', color: 'var(--text-2)', borderRadius: 20, padding: '6px 18px', fontSize: 12, textAlign: 'center', maxWidth: '85%', lineHeight: 1.5 }}>
-                    🏷️ {m.content}
+            {(() => {
+              // Filtrar mensajes según buscador interno
+              let filtered = messages
+              if (chatSearchFilter === 'files') {
+                filtered = filtered.filter(m => m.type === 'file')
+              }
+              if (chatSearchQuery.trim()) {
+                const q = chatSearchQuery.toLowerCase()
+                filtered = filtered.filter(m =>
+                  (m.content && m.content.toLowerCase().includes(q)) ||
+                  (m.file_name && m.file_name.toLowerCase().includes(q))
+                )
+              }
+
+              if (filtered.length === 0 && (chatSearchQuery.trim() || chatSearchFilter === 'files')) {
+                return (
+                  <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
+                    🔍 No se encontraron coincidencias en esta conversación.
                   </div>
-                </div>
-              )
-              const isMe = m.sender.id === user?.id
-              const canDelete = (Date.now() - new Date(m.created_at).getTime()) < 60000
-              return (
-                <div key={m.id} style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end' }}>
-                  {!isMe && <Avatar user={m.sender} size={26} />}
-                  <div style={{ maxWidth: '65%' }}>
-                    {!isMe && <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>{m.sender.username}</div>}
-                    {m.type === 'file'
-                      ? <SharedFileMessage msg={m} isMe={isMe} />
-                      : <div style={{ background: isMe ? prefs.msg_color : 'var(--card)', color: isMe ? '#0E0D0B' : 'var(--text)', borderRadius: isMe ? '12px 12px 2px 12px' : '12px 12px 12px 2px', padding: '8px 12px', fontSize: 13, lineHeight: 1.5, wordBreak: 'break-word' }}>
-                          {m.content}
+                )
+              }
+
+              let lastDayLabel = null
+
+              return filtered.map(m => {
+                const dayLabel = getDayGroupLabel(m.created_at)
+                const showDaySeparator = dayLabel !== lastDayLabel
+                lastDayLabel = dayLabel
+
+                const isMe = m.sender.id === user?.id
+                const canDelete = (Date.now() - new Date(m.created_at).getTime()) < 60000
+                const isMatched = chatSearchQuery.trim() && (
+                  (m.content && m.content.toLowerCase().includes(chatSearchQuery.toLowerCase())) ||
+                  (m.file_name && m.file_name.toLowerCase().includes(chatSearchQuery.toLowerCase()))
+                )
+
+                return (
+                  <div key={m.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                    {/* Separador cronológico agrupado por días */}
+                    {showDaySeparator && (
+                      <div style={{ display: 'flex', justifyContent: 'center', margin: '14px 0 8px' }}>
+                        <span style={{
+                          background: 'rgba(22, 21, 15, 0.85)', border: '0.5px solid var(--border)',
+                          color: 'var(--text-2)', borderRadius: 20, padding: '3px 14px',
+                          fontSize: 11, fontWeight: 500, letterSpacing: '.03em',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
+                        }}>
+                          {dayLabel}
+                        </span>
+                      </div>
+                    )}
+
+                    {m.type === 'system' ? (
+                      <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
+                        <div style={{ background: 'rgba(201,168,76,0.10)', border: '0.5px solid rgba(201,168,76,0.25)', color: 'var(--text-2)', borderRadius: 20, padding: '6px 18px', fontSize: 12, textAlign: 'center', maxWidth: '85%', lineHeight: 1.5 }}>
+                          🏷️ {m.content}
                         </div>
-                    }
-                    <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, textAlign: isMe ? 'right' : 'left', display: 'flex', alignItems: 'center', gap: 4, justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
-                      {formatDate(m.created_at)}
-                      {isMe && canDelete && (
-                        <button onClick={() => deleteMessage(m.id, m.created_at)} style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 0 }}>
-                          <IconTrash size={11} />
-                        </button>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end', margin: '2px 0' }}>
+                        {!isMe && <Avatar user={m.sender} size={26} />}
+                        <div style={{
+                          maxWidth: '68%',
+                          outline: isMatched ? '2px solid var(--gold)' : 'none',
+                          outlineOffset: 2, borderRadius: 12
+                        }}>
+                          {!isMe && <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>{m.sender.username}</div>}
+                          {m.type === 'file'
+                            ? <SharedFileMessage msg={m} isMe={isMe} />
+                            : <div style={{ background: isMe ? prefs.msg_color : 'var(--card)', color: isMe ? '#0E0D0B' : 'var(--text)', borderRadius: isMe ? '12px 12px 2px 12px' : '12px 12px 12px 2px', padding: '8px 12px', fontSize: 13, lineHeight: 1.5, wordBreak: 'break-word' }}>
+                                {m.content}
+                              </div>
+                          }
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, textAlign: isMe ? 'right' : 'left', display: 'flex', alignItems: 'center', gap: 4, justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
+                            {formatDate(m.created_at)}
+                            {isMe && canDelete && (
+                              <button onClick={() => deleteMessage(m.id, m.created_at)} style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', padding: 0 }} title="Eliminar mensaje">
+                                <IconTrash size={11} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )
-            })}
+                )
+              })
+            })()}
             <div ref={messagesEndRef} />
           </div>
 

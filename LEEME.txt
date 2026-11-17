@@ -1,0 +1,7 @@
+ARREGLO: copia el CONTENIDO de esta carpeta dentro de tu carpeta ProyectoDM
+(acepta reemplazar archivos) y vuelve a ejecutar construir_escritorio.bat.
+
+Nuevos:      desktop/main.js, desktop/package.json   (faltaba la carpeta desktop)
+Modificados: frontend/vite.config.js, frontend/src/App.jsx,
+             frontend/src/services/api.js, frontend/src/pages/SettingsPage.jsx,
+             backend/main.py, backend/app/core/config.py, construir_escritorio.bat

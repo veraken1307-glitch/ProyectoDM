@@ -189,7 +189,7 @@ export default function SettingsPage() {
       setTimeout(() => {
         localStorage.removeItem('access_token')
         localStorage.removeItem('refresh_token')
-        window.location.href = '/login'
+        window.location.href = import.meta.env.MODE === 'desktop' ? '#/login' : '/login'
       }, 2000)
     } catch (e) {
       flash(e.message, 'error')

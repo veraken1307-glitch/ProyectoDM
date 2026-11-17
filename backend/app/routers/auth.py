@@ -6,10 +6,11 @@ Cambios:
   - Código de verificación más robusto
 """
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from ..core.database import get_db
+from ..core.activity import record_activity
 from ..core.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token,
@@ -129,7 +130,7 @@ def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == body.username).first()
     if not user or not verify_password(body.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos.")
@@ -137,6 +138,9 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Cuenta desactivada.")
     if not user.is_verified:
         raise HTTPException(status_code=403, detail="Debes verificar tu correo electrónico primero.")
+
+    client_ip = request.client.host if request.client else None
+    record_activity(db, user.id, "login", "Inicio de sesión exitoso", client_ip)
 
     token_data = {"sub": str(user.id)}
     return TokenResponse(
