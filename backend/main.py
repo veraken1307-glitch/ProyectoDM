@@ -8,8 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.routers import auth, users, files
-from app.routers import social
+from app.routers import auth, users, files, public_share, social
 
 
 @asynccontextmanager
@@ -45,6 +44,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(files.router)
+app.include_router(public_share.router)
 app.include_router(social.router)
 
 

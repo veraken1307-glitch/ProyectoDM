@@ -20,6 +20,7 @@
   --r: 10px;
   --r-lg: 14px;
   --sidebar-w: 220px;
+  --fs-scale: 1;
 }
 
 body {
@@ -27,6 +28,7 @@ body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  font-size: calc(14px * var(--fs-scale));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -51,7 +53,7 @@ input, select, textarea, button { font-family: inherit; }
   display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 18px; border-radius: var(--r);
   background: linear-gradient(135deg, var(--gold-dim), var(--gold));
-  color: #0E0D0B; font-size: 13px; font-weight: 500;
+  color: #0E0D0B; font-size: calc(13px * var(--fs-scale)); font-weight: 500;
   border: none; cursor: pointer; transition: opacity .2s;
 }
 .btn-primary:hover { opacity: .88; }
@@ -61,7 +63,7 @@ input, select, textarea, button { font-family: inherit; }
   display: inline-flex; align-items: center; gap: 7px;
   padding: 8px 16px; border-radius: var(--r);
   background: none; border: .5px solid var(--border);
-  color: var(--text-2); font-size: 13px; cursor: pointer;
+  color: var(--text-2); font-size: calc(13px * var(--fs-scale)); cursor: pointer;
   transition: all .15s;
 }
 .btn-ghost:hover { border-color: var(--border-h); color: var(--text); }
@@ -76,11 +78,11 @@ input, select, textarea, button { font-family: inherit; }
 
 /* ── Fields ── */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 11px; color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
+.field label { font-size: calc(11px * var(--fs-scale)); color: var(--text-2); letter-spacing: .06em; text-transform: uppercase; }
 .field input, .field select, .field textarea {
   padding: 9px 12px; border-radius: var(--r);
   background: var(--card); border: .5px solid var(--border);
-  color: var(--text); font-size: 14px; outline: none;
+  color: var(--text); font-size: calc(14px * var(--fs-scale)); outline: none;
   transition: border-color .2s;
 }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--gold-dim); }
@@ -95,7 +97,7 @@ input, select, textarea, button { font-family: inherit; }
 
 /* ── Badge ── */
 .badge {
-  display: inline-block; font-size: 10px; padding: 2px 8px;
+  display: inline-block; font-size: calc(10px * var(--fs-scale)); padding: 2px 8px;
   border-radius: 20px; background: rgba(201,168,76,.12); color: var(--gold);
 }
 
@@ -125,7 +127,7 @@ input, select, textarea, button { font-family: inherit; }
   display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 1.25rem;
 }
-.modal-hdr h3 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: 1.2rem; }
+.modal-hdr h3 { font-family: 'Crimson Pro', serif; font-weight: 300; font-size: calc(1.2rem * var(--fs-scale)); }
 .modal-close { background: none; border: none; color: var(--text-3); cursor: pointer; transition: color .15s; }
 .modal-close:hover { color: var(--text); }
 .modal-actions { display: flex; gap: 10px; margin-top: 1.25rem; }

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useAuthStore } from '../store'
 import { usersAPI } from '../services/api'
 import Toast from '../components/ui/Toast'
+import { applyAccentColor, applyFontSize, applyTheme, applyUserAppearance } from '../utils/theme'
 import styles from './Dashboard.module.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -38,6 +39,22 @@ export default function SettingsPage() {
   const [accountAction, setAccountAction] = useState(null)       // 'disable' | 'delete' | null
   const [accountCode, setAccountCode]     = useState('')
   const [accountStep, setAccountStep]     = useState('idle')     // 'idle' | 'awaiting_code' | 'loading'
+  const [activityLogs, setActivityLogs]   = useState([])
+  const [loadingLogs, setLoadingLogs]     = useState(false)
+
+  const loadActivity = async () => {
+    setLoadingLogs(true)
+    try {
+      const { data } = await usersAPI.getActivity(30)
+      setActivityLogs(Array.isArray(data) ? data : [])
+    } catch {
+      setActivityLogs([])
+    } finally {
+      setLoadingLogs(false)
+    }
+  }
+
+  useEffect(() => { loadActivity() }, [])
 
   // Cargar avatar como blob
   useEffect(() => {
@@ -55,35 +72,60 @@ export default function SettingsPage() {
 
   const saveProfile = async () => {
     try {
-      const payload = {}
-      if (form.first_name) payload.first_name = form.first_name
-      if (form.last_name)  payload.last_name  = form.last_name
-      if (form.email)      payload.email      = form.email
-      if (form.age)        payload.age        = parseInt(form.age)
-      if (form.gender)     payload.gender     = form.gender
-      if (form.city)       payload.city       = form.city
-      if (form.country)    payload.country    = form.country
-      if (form.phone)      payload.phone      = form.phone
-      if (form.recovery_email) payload.recovery_email = form.recovery_email
-      if (form.accent_color)   payload.accent_color   = form.accent_color
-      if (form.theme)          payload.theme          = form.theme
-      if (form.font_size)      payload.font_size      = form.font_size
-      if (form.trash_days)     payload.trash_days     = form.trash_days
-      payload.visible_en_busqueda = form.visible_en_busqueda
-      if (form.bio)    payload.bio    = form.bio
-      if (form.status) payload.status = form.status
-      payload.social_links = JSON.stringify(form.social_links)
+      const payload = {
+        first_name:          form.first_name,
+        last_name:           form.last_name,
+        email:               form.email || undefined,
+        age:                 form.age ? parseInt(form.age) : undefined,
+        gender:              form.gender,
+        city:                form.city,
+        country:             form.country,
+        phone:               form.phone,
+        recovery_email:      form.recovery_email,
+        accent_color:        form.accent_color,
+        theme:               form.theme,
+        font_size:           form.font_size,
+        trash_days:          form.trash_days,
+        visible_en_busqueda: form.visible_en_busqueda,
+        bio:                 form.bio,
+        status:              form.status,
+        social_links:        JSON.stringify(form.social_links),
+      }
+      Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k])
 
       const { data } = await usersAPI.updateProfile(payload)
       updateUser(data)
-      document.documentElement.style.setProperty('--gold', form.accent_color)
-      flash('Perfil guardado correctamente.')
+      applyUserAppearance(data)
+      flash('Cambios guardados correctamente.')
     } catch (e) {
       const detail = e.response?.data?.detail
       const msg = Array.isArray(detail)
         ? detail[0]?.msg || 'Error al guardar.'
         : (typeof detail === 'string' ? detail : 'Error al guardar.')
       flash(msg, 'error')
+    }
+  }
+
+  const resetAppearance = async () => {
+    const defaults = { theme: 'dark', accent_color: '#C9A84C', font_size: 'medium', trash_days: 7 }
+    setForm(p => ({ ...p, ...defaults }))
+    applyUserAppearance(defaults)
+    try {
+      const { data } = await usersAPI.updateProfile(defaults)
+      updateUser(data)
+      flash('Apariencia restablecida.')
+    } catch {
+      flash('Error al restablecer apariencia.', 'error')
+    }
+  }
+
+  const handleClearActivity = async () => {
+    try {
+      await usersAPI.clearActivity()
+      setActivityLogs([])
+      flash('Historial de actividad vaciado.')
+    } catch {
+      flash('Error al limpiar historial.', 'error')
     }
   }
 
@@ -154,18 +196,11 @@ export default function SettingsPage() {
     setAccountStep('loading')
     setAccountCode('')
     try {
-      const token = localStorage.getItem('access_token')
-      const res = await fetch(`${API_URL}/users/me/request-account-action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || 'Error al enviar el código.')
+      const { data } = await usersAPI.requestAccountAction(action)
       flash(data.message)
       setAccountStep('awaiting_code')
     } catch (e) {
-      flash(e.message, 'error')
+      flash(e.response?.data?.detail || 'Error al enviar el código.', 'error')
       setAccountStep('idle')
       setAccountAction(null)
     }
@@ -175,24 +210,17 @@ export default function SettingsPage() {
     if (accountCode.length !== 6) { flash('El código debe tener 6 dígitos.', 'error'); return }
     setAccountStep('loading')
     try {
-      const token = localStorage.getItem('access_token')
-      const endpoint = accountAction === 'disable' ? 'confirm-disable' : 'confirm-delete'
-      const res = await fetch(`${API_URL}/users/me/${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ code: accountCode }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || 'Código incorrecto.')
+      const { data } = accountAction === 'disable'
+        ? await usersAPI.confirmDisable(accountCode)
+        : await usersAPI.confirmDelete(accountCode)
       flash(data.message)
-      // Cerrar sesión tras la acción
       setTimeout(() => {
         localStorage.removeItem('access_token')
         localStorage.removeItem('refresh_token')
         window.location.href = import.meta.env.MODE === 'desktop' ? '#/login' : '/login'
       }, 2000)
     } catch (e) {
-      flash(e.message, 'error')
+      flash(e.response?.data?.detail || 'Código incorrecto.', 'error')
       setAccountStep('awaiting_code')
     }
   }
@@ -317,10 +345,29 @@ export default function SettingsPage() {
           <div style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Apariencia</div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Tema</span>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {[{ v: 'dark', l: 'Oscuro' }, { v: 'light', l: 'Claro' }].map(t => (
+                <button key={t.v} onClick={() => {
+                  setForm(p => ({ ...p, theme: t.v }))
+                  applyTheme(t.v)
+                  applyAccentColor(form.accent_color)
+                }}
+                  style={{ padding: '4px 12px', borderRadius: 6, border: '.5px solid var(--border)',
+                           background: form.theme === t.v ? 'var(--gold)' : 'var(--card)',
+                           color: form.theme === t.v ? '#0E0D0B' : 'var(--text-2)',
+                           cursor: 'pointer', fontSize: 12 }}>
+                  {t.l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Color de acento</span>
             <div style={{ display: 'flex', gap: 8 }}>
               {ACCENTS.map(c => (
-                <div key={c} onClick={() => { setForm(p => ({ ...p, accent_color: c })); document.documentElement.style.setProperty('--gold', c) }}
+                <div key={c} onClick={() => { setForm(p => ({ ...p, accent_color: c })); applyAccentColor(c) }}
                   style={{ width: 22, height: 22, borderRadius: '50%', background: c, cursor: 'pointer',
                            border: form.accent_color === c ? '2px solid white' : '2px solid transparent' }} />
               ))}
@@ -331,7 +378,7 @@ export default function SettingsPage() {
             <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Tamaño de fuente</span>
             <div style={{ display: 'flex', gap: 6 }}>
               {FONT_SIZES.map(f => (
-                <button key={f.v} onClick={() => setForm(p => ({ ...p, font_size: f.v }))}
+                <button key={f.v} onClick={() => { setForm(p => ({ ...p, font_size: f.v })); applyFontSize(f.v) }}
                   style={{ padding: '4px 12px', borderRadius: 6, border: '.5px solid var(--border)',
                            background: form.font_size === f.v ? 'var(--gold)' : 'var(--card)',
                            color: form.font_size === f.v ? '#0E0D0B' : 'var(--text-2)',
@@ -345,7 +392,7 @@ export default function SettingsPage() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Días en papelera</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <input type="range" min="1" max="7" value={form.trash_days}
+              <input type="range" min="1" max="30" value={form.trash_days}
                 onChange={e => setForm(p => ({ ...p, trash_days: parseInt(e.target.value) }))}
                 style={{ width: 100, accentColor: 'var(--gold)' }} />
               <span style={{ fontSize: 13, color: 'var(--text)', minWidth: 50 }}>
@@ -354,7 +401,10 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <button className="btn-primary" onClick={saveProfile}>Aplicar apariencia</button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button className="btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={saveProfile}>Aplicar apariencia</button>
+            <button className="btn-ghost" onClick={resetAppearance}>Restablecer</button>
+          </div>
         </div>
 
         {/* Contraseña */}
@@ -408,11 +458,63 @@ export default function SettingsPage() {
         {/* Seguridad */}
         <div className="card" style={{ padding: '1.5rem' }}>
           <div style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 12 }}>Seguridad</div>
-          {['Cifrado AES-256 activado', 'Sesión JWT activa', 'Correo verificado', 'Contraseña hasheada (bcrypt)'].map(t => (
+          {[
+            { t: 'Cifrado Fernet (AES-128-CBC + HMAC-SHA256) activado', ok: true },
+            { t: 'Sesión JWT activa', ok: Boolean(localStorage.getItem('access_token')) },
+            { t: user?.is_verified ? 'Correo verificado' : 'Correo pendiente de verificación', ok: Boolean(user?.is_verified) },
+            { t: 'Contraseña hasheada (bcrypt)', ok: true },
+          ].map(({ t, ok }) => (
             <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-2)', marginBottom: 8 }}>
-              <span style={{ color: 'var(--success)' }}>✓</span> {t}
+              <span style={{ color: ok ? 'var(--success)' : 'var(--gold)' }}>{ok ? '✓' : '•'}</span> {t}
             </div>
           ))}
+        </div>
+
+        {/* Historial de actividad */}
+        <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+              Historial de actividad
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn-ghost" style={{ padding: '4px 10px', fontSize: 11 }} onClick={loadActivity}>
+                Actualizar
+              </button>
+              {activityLogs.length > 0 && (
+                <button className="btn-ghost" style={{ padding: '4px 10px', fontSize: 11, color: 'var(--danger)' }} onClick={handleClearActivity}>
+                  Limpiar
+                </button>
+              )}
+            </div>
+          </div>
+
+          {loadingLogs ? (
+            <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>Cargando...</p>
+          ) : activityLogs.length === 0 ? (
+            <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>Sin registros recientes.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+              {activityLogs.map(log => (
+                <div key={log.id} style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
+                  padding: '7px 10px', borderRadius: 8, background: 'var(--panel)',
+                  border: '.5px solid var(--border)', fontSize: 12
+                }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {log.description}
+                    </div>
+                    <div style={{ color: 'var(--text-3)', fontSize: 11 }}>
+                      {log.action}{log.ip_address ? ` · ${log.ip_address}` : ''}
+                    </div>
+                  </div>
+                  <span style={{ color: 'var(--text-3)', fontSize: 11, flexShrink: 0 }}>
+                    {new Date(log.created_at).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Cuenta */}

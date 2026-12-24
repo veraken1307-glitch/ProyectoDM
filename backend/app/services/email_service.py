@@ -24,35 +24,54 @@ def _print_local(to: str, subject: str, html_body: str) -> None:
 
 
 def _send_email(to: str, subject: str, html_body: str) -> None:
-    api_key = os.getenv("BREVO_API_KEY", "")
-    if settings.LOCAL_MODE or not api_key:
+    resend_key = os.getenv("RESEND_API_KEY", "")
+    brevo_key = os.getenv("BREVO_API_KEY", "")
+    if settings.LOCAL_MODE or (not resend_key and not brevo_key):
         _print_local(to, subject, html_body)
         return
 
-    payload = json.dumps({
-        "sender": {"name": settings.APP_NAME, "email": settings.EMAIL_FROM},
-        "to": [{"email": to}],
-        "subject": subject,
-        "htmlContent": html_body,
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email",
-        data=payload,
-        headers={
-            "api-key": api_key,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
+    if resend_key:
+        payload = json.dumps({
+            "from": f"{settings.APP_NAME} <{settings.EMAIL_FROM}>",
+            "to": [to],
+            "subject": subject,
+            "html": html_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        provider = "Resend"
+    else:
+        payload = json.dumps({
+            "sender": {"name": settings.APP_NAME, "email": settings.EMAIL_FROM},
+            "to": [{"email": to}],
+            "subject": subject,
+            "htmlContent": html_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=payload,
+            headers={
+                "api-key": brevo_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        provider = "Brevo"
 
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"[EMAIL] Enviado a {to} — status {resp.status}")
+            print(f"[EMAIL] ({provider}) Enviado a {to} — status {resp.status}")
     except urllib.error.HTTPError as e:
         body = e.read().decode()
-        print(f"[EMAIL] Error Brevo {e.code}: {body}")
+        print(f"[EMAIL] Error {provider} {e.code}: {body}")
         raise
     except Exception as e:
         print(f"[EMAIL] Error: {e}")

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { authAPI, filesAPI, usersAPI } from '../services/api'
+import { applyUserAppearance } from '../utils/theme'
 
 // ── Auth Store ────────────────────────────────────────────────
 export const useAuthStore = create((set, get) => ({
@@ -12,6 +13,7 @@ export const useAuthStore = create((set, get) => ({
     if (!token) return
     try {
       const { data } = await authAPI.me()
+      applyUserAppearance(data)
       set({ user: data })
     } catch {
       localStorage.clear()
@@ -25,6 +27,7 @@ export const useAuthStore = create((set, get) => ({
       localStorage.setItem('access_token', data.access_token)
       localStorage.setItem('refresh_token', data.refresh_token)
       const me = await authAPI.me()
+      applyUserAppearance(me.data)
       set({ user: me.data, loading: false })
       return true
     } catch (e) {
@@ -63,6 +66,7 @@ export const useAuthStore = create((set, get) => ({
 
   logout: () => {
     localStorage.clear()
+    applyUserAppearance(null)
     set({ user: null })
   },
 

@@ -192,7 +192,26 @@ def list_trash(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Lista archivos en la papelera del usuario."""
+    trash_days = current_user.trash_days or 7
+    cutoff = datetime.now(tz.utc) - timedelta(days=trash_days)
+    expired = (
+        db.query(FileModel)
+        .filter(
+            FileModel.owner_id == current_user.id,
+            FileModel.deleted_at != None,
+            FileModel.deleted_at < cutoff,
+        )
+        .all()
+    )
+    if expired:
+        for f in expired:
+            if f.stored_name:
+                file_path = _user_upload_dir(current_user.id) / f.stored_name
+                if file_path.exists():
+                    file_path.unlink()
+            db.delete(f)
+        db.commit()
+
     items = (
         db.query(FileModel)
         .filter(
