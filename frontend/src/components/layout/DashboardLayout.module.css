@@ -6,7 +6,7 @@
 }
 
 .sidebarWrapper {
-  width: 250px;
+  width: var(--sidebar-w);
   flex-shrink: 0;
   overflow: hidden;
   transition: width 0.3s ease; 
@@ -25,7 +25,8 @@
 }
 
 .topbar {
-  padding: .9rem 1.75rem;
+  height: 68px;
+  padding: 0 1.75rem;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;

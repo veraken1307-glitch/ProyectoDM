@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { IconLock, IconMail, IconCheck, IconEye, IconEyeOff } from '@tabler/icons-react'
 import { Country, State, City } from 'country-state-city'
 import { useAuthStore } from '../store'
+import { authAPI } from '../services/api'
 import Toast from '../components/ui/Toast'
 import styles from './Auth.module.css'
 
@@ -62,6 +63,11 @@ export default function AuthPage() {
   const states    = selectedCountry ? State.getStatesOfCountry(selectedCountry.isoCode) : []
   const cities    = selectedState   ? City.getCitiesOfState(selectedCountry.isoCode, selectedState.isoCode) : []
   const [code, setCode] = useState(codeFromLink)
+  const [resendEmail, setResendEmail] = useState('')
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotStep, setForgotStep] = useState('email')
+  const [resetForm, setResetForm] = useState({ code: '', new_password: '', confirm: '' })
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (emailFromLink && codeFromLink) handleAutoVerify(emailFromLink, codeFromLink)
@@ -112,22 +118,78 @@ export default function AuthPage() {
   }, [resendCooldown])
 
   const handleResend = async () => {
-    if (resendCooldown > 0 || !pendingEmail) return
+    const email = pendingEmail.trim().toLowerCase()
+    if (resendCooldown > 0 || !email) return
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
-      const res = await fetch(`${API_URL}/auth/resend-verification`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: pendingEmail }),
+      const { data } = await authAPI.resendVerification(email)
+      setToast({ msg: data?.message || 'Código reenviado. Revisa tu correo.', type: 'success' })
+      setResendCooldown(60)
+    } catch (e) {
+      setToast({ msg: e.response?.data?.detail || 'No se pudo reenviar el código.', type: 'error' })
+    }
+  }
+
+  const handleResendFromLogin = async (e) => {
+    e.preventDefault()
+    const email = resendEmail.trim().toLowerCase()
+    if (!email) return
+    setSubmitting(true)
+    try {
+      const { data } = await authAPI.resendVerification(email)
+      setPendingEmail(email)
+      setTab('verify')
+      setResendCooldown(60)
+      setToast({ msg: data?.message || 'Código reenviado. Revisa tu correo.', type: 'success' })
+    } catch (e) {
+      setToast({ msg: e.response?.data?.detail || 'No se pudo reenviar el código.', type: 'error' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleForgotRequest = async (e) => {
+    e.preventDefault()
+    const email = forgotEmail.trim().toLowerCase()
+    if (!email) return
+    setSubmitting(true)
+    try {
+      const { data } = await authAPI.forgotPassword(email)
+      setForgotEmail(email)
+      setForgotStep('reset')
+      setToast({ msg: data?.message || 'Código enviado. Revisa tu correo.', type: 'success' })
+    } catch (e) {
+      setToast({ msg: e.response?.data?.detail || 'No se pudo enviar el código.', type: 'error' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault()
+    if (resetForm.new_password !== resetForm.confirm) {
+      setToast({ msg: 'Las contraseñas no coinciden.', type: 'error' })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const { data } = await authAPI.resetPassword({
+        email: forgotEmail.trim().toLowerCase(),
+        code: resetForm.code.trim(),
+        new_password: resetForm.new_password,
       })
-      if (res.ok) {
-        setToast({ msg: 'Código reenviado. Revisa tu correo.', type: 'success' })
-        setResendCooldown(60)
-      } else {
-        setToast({ msg: 'No se pudo reenviar el código.', type: 'error' })
-      }
-    } catch {
-      setToast({ msg: 'Error de conexión.', type: 'error' })
+      setToast({ msg: data?.message || 'Contraseña restablecida.', type: 'success' })
+      setForgotStep('email')
+      setForgotEmail('')
+      setResetForm({ code: '', new_password: '', confirm: '' })
+      setTab('login')
+    } catch (e) {
+      const detail = e.response?.data?.detail
+      const msg = Array.isArray(detail)
+        ? detail[0]?.msg || 'No se pudo restablecer la contraseña.'
+        : (detail || 'No se pudo restablecer la contraseña.')
+      setToast({ msg, type: 'error' })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -154,7 +216,7 @@ export default function AuthPage() {
       </div>
 
       <div className={styles.card}>
-        {tab !== 'verify' && (
+        {(tab === 'login' || tab === 'register') && (
           <div className={styles.tabs}>
             <button className={`${styles.tab} ${tab === 'login' ? styles.active : ''}`} onClick={() => setTab('login')}>Iniciar sesión</button>
             <button className={`${styles.tab} ${tab === 'register' ? styles.active : ''}`} onClick={() => setTab('register')}>Registrarse</button>
@@ -182,6 +244,22 @@ export default function AuthPage() {
             <button className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 4 }} disabled={loading}>
               <IconLock size={15} />{loading ? 'Entrando...' : 'Entrar al baúl'}
             </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4, alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => { setForgotStep('email'); setTab('forgot') }}
+                style={{ background: 'none', border: 'none', color: 'var(--gold)', cursor: 'pointer', fontSize: 12, textDecoration: 'underline', padding: 0 }}
+              >
+                Olvidé mi contraseña
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('resend')}
+                style={{ background: 'none', border: 'none', color: 'var(--text-2)', cursor: 'pointer', fontSize: 12, textDecoration: 'underline', padding: 0 }}
+              >
+                No me llegó el código de verificación
+              </button>
+            </div>
             <p className={styles.hint}>Tu sesión está protegida con JWT y cifrado AES-256.</p>
           </form>
         )}
@@ -310,6 +388,94 @@ export default function AuthPage() {
               style={{ background: 'none', border: 'none', color: resendCooldown > 0 ? 'var(--text-3)' : 'var(--gold)',
                        cursor: resendCooldown > 0 ? 'default' : 'pointer', fontSize: 13, textDecoration: 'underline', padding: '4px 0' }}>
               {resendCooldown > 0 ? `Reenviar código (${resendCooldown}s)` : '¿No llegó? Reenviar código'}
+            </button>
+            <button type="button" className="btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12, marginTop: 4 }} onClick={() => setTab('login')}>
+              Volver al login
+            </button>
+          </form>
+        )}
+
+        {/* FORGOT PASSWORD */}
+        {tab === 'forgot' && (
+          forgotStep === 'email' ? (
+            <form onSubmit={handleForgotRequest} className={styles.form}>
+              <div className={styles.verifyHdr}>
+                <IconLock size={32} color="var(--gold)" />
+                <p>Ingresa el correo con el que te registraste para enviarte un código de recuperación.</p>
+              </div>
+              <div className="field">
+                <label>Correo registrado</label>
+                <input
+                  type="email"
+                  value={forgotEmail}
+                  onChange={e => setForgotEmail(e.target.value)}
+                  placeholder="correo@ejemplo.com"
+                  required
+                />
+              </div>
+              <button className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 4 }} disabled={submitting}>
+                <IconMail size={15} />{submitting ? 'Enviando...' : 'Enviar código'}
+              </button>
+              <button type="button" className="btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12, marginTop: 4 }} onClick={() => setTab('login')}>
+                Volver al login
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleResetPassword} className={styles.form}>
+              <div className={styles.verifyHdr}>
+                <IconLock size={32} color="var(--gold)" />
+                <p>Ingresa el código enviado a <strong>{forgotEmail}</strong> y tu nueva contraseña.</p>
+              </div>
+              <div className="field">
+                <label>Código de verificación</label>
+                <input
+                  value={resetForm.code}
+                  onChange={e => setResetForm(p => ({ ...p, code: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="_ _ _ _ _ _"
+                  maxLength={6}
+                  className={styles.codeInput}
+                  required
+                />
+              </div>
+              <PasswordField
+                label="Nueva contraseña"
+                value={resetForm.new_password}
+                onChange={e => setResetForm(p => ({ ...p, new_password: e.target.value }))}
+              />
+              <PasswordField
+                label="Confirmar contraseña"
+                value={resetForm.confirm}
+                onChange={e => setResetForm(p => ({ ...p, confirm: e.target.value }))}
+              />
+              <button className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 4 }} disabled={submitting}>
+                <IconCheck size={15} />{submitting ? 'Guardando...' : 'Restablecer contraseña'}
+              </button>
+              <button type="button" className="btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12, marginTop: 4 }} onClick={() => setForgotStep('email')}>
+                Cambiar correo
+              </button>
+            </form>
+          )
+        )}
+
+        {/* RESEND VERIFICATION */}
+        {tab === 'resend' && (
+          <form onSubmit={handleResendFromLogin} className={styles.form}>
+            <div className={styles.verifyHdr}>
+              <IconMail size={32} color="var(--gold)" />
+              <p>Ingresa el correo que registraste anteriormente para reenviarte el código de verificación.</p>
+            </div>
+            <div className="field">
+              <label>Correo registrado</label>
+              <input
+                type="email"
+                value={resendEmail}
+                onChange={e => setResendEmail(e.target.value)}
+                placeholder="correo@ejemplo.com"
+                required
+              />
+            </div>
+            <button className="btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 4 }} disabled={submitting}>
+              <IconMail size={15} />{submitting ? 'Enviando...' : 'Reenviar código'}
             </button>
             <button type="button" className="btn-ghost" style={{ width: '100%', justifyContent: 'center', fontSize: 12, marginTop: 4 }} onClick={() => setTab('login')}>
               Volver al login

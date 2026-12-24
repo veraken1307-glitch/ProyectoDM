@@ -34,6 +34,25 @@ class VerifyEmailRequest(BaseModel):
     code:  str = Field(..., min_length=6, max_length=6)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email:        EmailStr
+    code:         str = Field(..., min_length=6, max_length=6)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, v: str) -> str:
+        if not any(c.isdigit() for c in v):
+            raise ValueError("La contraseña debe contener al menos un número.")
+        if not any(c.isalpha() for c in v):
+            raise ValueError("La contraseña debe contener al menos una letra.")
+        return v
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -97,7 +116,7 @@ class UserUpdateRequest(BaseModel):
     font_size:      Optional[str]      = Field(None, pattern=r"^(small|medium|large)$")
     sidebar_color:  Optional[str]      = Field(None, max_length=20)
     language:       Optional[str]      = Field(None, max_length=10)
-    trash_days:     Optional[int]      = Field(None, ge=1, le=7)
+    trash_days:     Optional[int]      = Field(None, ge=1, le=30)
     visible_en_busqueda: Optional[bool]     = None
     bio:            Optional[str]           = Field(None, max_length=300)
     status:         Optional[str]           = Field(None, max_length=50)

@@ -7,6 +7,7 @@ Cambios:
 """
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core.database import get_db
@@ -22,8 +23,11 @@ from ..models.models import User, VerificationCode
 from ..schemas.schemas import (
     RegisterRequest, VerifyEmailRequest, LoginRequest,
     TokenResponse, RefreshRequest, UserPublic, MessageResponse,
+    ForgotPasswordRequest, ResetPasswordRequest,
 )
-from ..services.email_service import send_verification_email, send_welcome_email
+from ..services.email_service import (
+    send_verification_email, send_welcome_email, send_password_reset_email,
+)
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
@@ -39,14 +43,15 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
         if body.age < 0:
             raise HTTPException(status_code=400, detail="La edad no puede ser negativa.")
 
+    normalized_email = str(body.email).strip().lower()
     if db.query(User).filter(User.username == body.username).first():
         raise HTTPException(status_code=400, detail="El nombre de usuario ya está en uso.")
-    if db.query(User).filter(User.email == body.email).first():
+    if db.query(User).filter(func.lower(User.email) == normalized_email).first():
         raise HTTPException(status_code=400, detail="El correo ya está registrado.")
 
     user = User(
         username=body.username,
-        email=body.email,
+        email=normalized_email,
         hashed_password=hash_password(body.password),
         age=body.age,
         gender=body.gender,
@@ -95,26 +100,30 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/verify-email", response_model=MessageResponse)
 def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == body.email).first()
+    normalized_email = str(body.email).strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if not user:
         raise HTTPException(status_code=404, detail="Correo no encontrado.")
     if user.is_verified:
         raise HTTPException(status_code=400, detail="La cuenta ya está verificada.")
 
-    now = datetime.now(timezone.utc)
     verif = (
         db.query(VerificationCode)
         .filter(
             VerificationCode.user_id == user.id,
-            VerificationCode.code == body.code,
+            VerificationCode.code == body.code.strip(),
             VerificationCode.used == False,
-            VerificationCode.expires_at > now,
         )
         .order_by(VerificationCode.expires_at.desc())
         .first()
     )
 
     if not verif:
+        raise HTTPException(status_code=400, detail="Código inválido o expirado.")
+
+    now = datetime.now(timezone.utc)
+    expires = verif.expires_at.replace(tzinfo=timezone.utc) if verif.expires_at.tzinfo is None else verif.expires_at
+    if now > expires:
         raise HTTPException(status_code=400, detail="Código inválido o expirado.")
 
     verif.used = True
@@ -177,9 +186,10 @@ class ResendRequest(_BaseModel):
 
 @router.post("/resend-verification", response_model=MessageResponse)
 def resend_verification(body: ResendRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == body.email).first()
+    normalized_email = str(body.email).strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if not user:
-        raise HTTPException(status_code=404, detail="Correo no encontrado.")
+        raise HTTPException(status_code=404, detail="No existe una cuenta con ese correo.")
     if user.is_verified:
         raise HTTPException(status_code=400, detail="La cuenta ya está verificada.")
 
@@ -206,6 +216,83 @@ def resend_verification(body: ResendRequest, db: Session = Depends(get_db)):
         send_verification_email(to=user.email, username=user.username, code=code, verify_link=verify_link)
     except Exception as exc:
         print(f"[DEV] Código: {code} | Error: {exc}")
+        if not settings.LOCAL_MODE:
+            raise HTTPException(
+                status_code=502,
+                detail="No se pudo enviar el correo de verificación. Revisa la configuración de Brevo.",
+            )
 
     masked = user.email[:2] + "***" + user.email[user.email.index("@"):]
     return {"message": f"Código reenviado a {masked}."}
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+def forgot_password(body: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    normalized_email = str(body.email).strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="No existe una cuenta con ese correo.")
+    if not user.is_active:
+        raise HTTPException(status_code=400, detail="Cuenta desactivada.")
+
+    db.query(VerificationCode).filter(
+        VerificationCode.user_id == user.id,
+        VerificationCode.used == False,
+    ).delete()
+    db.commit()
+
+    code = generate_verification_code()
+    verif = VerificationCode(
+        user_id=user.id,
+        code=code,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=VERIFICATION_CODE_TTL_MINUTES),
+    )
+    db.add(verif)
+    db.commit()
+
+    try:
+        send_password_reset_email(to=user.email, username=user.username, code=code)
+    except Exception as exc:
+        print(f"[DEV] Código reset: {code} | Error: {exc}")
+        if not settings.LOCAL_MODE:
+            raise HTTPException(
+                status_code=502,
+                detail="No se pudo enviar el correo de recuperación. Revisa la configuración de Brevo.",
+            )
+
+    if settings.LOCAL_MODE:
+        return {"message": "Modo local: el código se muestra en la consola del backend."}
+    masked = user.email[:2] + "***" + user.email[user.email.index("@"):]
+    return {"message": f"Código enviado a {masked}. Revisa tu correo."}
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    normalized_email = str(body.email).strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Correo no encontrado.")
+
+    verif = (
+        db.query(VerificationCode)
+        .filter(
+            VerificationCode.user_id == user.id,
+            VerificationCode.code == body.code.strip(),
+            VerificationCode.used == False,
+        )
+        .order_by(VerificationCode.expires_at.desc())
+        .first()
+    )
+    if not verif:
+        raise HTTPException(status_code=400, detail="Código inválido.")
+
+    now = datetime.now(timezone.utc)
+    expires = verif.expires_at.replace(tzinfo=timezone.utc) if verif.expires_at.tzinfo is None else verif.expires_at
+    if now > expires:
+        raise HTTPException(status_code=400, detail="El código ha expirado.")
+
+    verif.used = True
+    user.hashed_password = hash_password(body.new_password)
+    db.commit()
+    record_activity(db, user.id, "password_reset", "Contraseña restablecida mediante código de correo")
+    return {"message": "Contraseña restablecida. Ya puedes iniciar sesión."}

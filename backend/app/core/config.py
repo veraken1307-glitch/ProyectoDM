@@ -1,3 +1,4 @@
+
 """
 Configuración central de la aplicación.
 Lee todas las variables desde el archivo .env
@@ -6,7 +7,8 @@ from pydantic_settings import BaseSettings
 from pathlib import Path
 
 
-# Formatos de Office que siempre se aceptan (además de ALLOWED_EXTENSIONS del .env)
+# Formatos de Office que siempre se aceptan
+# (además de ALLOWED_EXTENSIONS del .env)
 OFFICE_EXTENSIONS = {"docx", "xlsx", "pptx", "csv", "doc", "xls", "ppt"}
 
 
@@ -16,11 +18,9 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
     FRONTEND_URL: str = "http://localhost:5173"
-    EXTRA_CORS_ORIGINS: str = ""   # separados por coma; la app de escritorio usa "null"
+    EXTRA_CORS_ORIGINS: str = ""
 
-    # Modo local: sin correo, sin servicios externos.
-    # Los usuarios se verifican solos al registrarse y los códigos
-    # (cerrar/eliminar cuenta) se muestran en la consola del backend.
+    # Modo local: sin correo ni servicios externos.
     LOCAL_MODE: bool = True
 
     # Base de datos
@@ -35,12 +35,18 @@ class Settings(BaseSettings):
     # Cifrado de archivos (Fernet)
     ENCRYPTION_KEY: str
 
-    # SMTP
+    # Correo electrónico
+    EMAIL_FROM: str = ""
+    BREVO_EMAIL_FROM: str = ""
+    RESEND_EMAIL_FROM: str = ""
+    BREVO_API_KEY: str = ""
+    RESEND_API_KEY: str = ""
+
+    # SMTP (configuración alternativa)
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
-    EMAIL_FROM: str = ""
 
     # Almacenamiento
     UPLOAD_DIR: str = "uploads"
@@ -53,8 +59,16 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list:
-        base = [self.FRONTEND_URL, "http://localhost:5173", "http://127.0.0.1:5173"]
-        return base + [o.strip() for o in self.EXTRA_CORS_ORIGINS.split(",") if o.strip()]
+        base = [
+            self.FRONTEND_URL,
+            "http://localhost:5173",
+            "http://127.0.0.1:5173"
+        ]
+        return base + [
+            o.strip()
+            for o in self.EXTRA_CORS_ORIGINS.split(",")
+            if o.strip()
+        ]
 
     @property
     def upload_path(self) -> Path:
@@ -66,7 +80,11 @@ class Settings(BaseSettings):
 
     @property
     def allowed_extensions_set(self) -> set:
-        base = {e.strip().lower() for e in self.ALLOWED_EXTENSIONS.split(",") if e.strip()}
+        base = {
+            e.strip().lower()
+            for e in self.ALLOWED_EXTENSIONS.split(",")
+            if e.strip()
+        }
         return base | OFFICE_EXTENSIONS
 
     @property

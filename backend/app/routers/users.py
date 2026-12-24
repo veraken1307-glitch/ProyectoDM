@@ -179,7 +179,7 @@ def get_storage(
 def _send_account_email(email: str, username: str, code: str, action: str):
     """Envía el correo con el código — se ejecuta en background."""
     try:
-        from ..services.email_service import _send_email
+        from ..services.email_service import _send_security_email
         from ..core.config import settings as _s
         subject_map = {
             "disable": f"[{_s.APP_NAME}] Solicitud para deshabilitar tu cuenta",
@@ -215,7 +215,7 @@ def _send_account_email(email: str, username: str, code: str, action: str):
           </p>
         </div>
         """
-        _send_email(to=email, subject=subject_map[action], html_body=html)
+        _send_security_email(to=email, subject=subject_map[action], html_body=html)
     except Exception as e:
         print(f"[EMAIL] Error enviando código de cuenta: {e}")
 

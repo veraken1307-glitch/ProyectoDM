@@ -12,8 +12,12 @@
 }
 
 .logo {
-  padding: 1.25rem;
-  border-bottom: .5px solid var(--border);
+  height: 68px;
+  padding: 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
 }
 
 .logo span {
