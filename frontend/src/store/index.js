@@ -3,7 +3,7 @@ import { authAPI, filesAPI, usersAPI } from '../services/api'
 import { applyUserAppearance } from '../utils/theme'
 
 // ── Auth Store ────────────────────────────────────────────────
-export const useAuthStore = create((set, get) => ({
+export const useAuthStore = create((set) => ({
   user: null,
   loading: false,
   error: null,

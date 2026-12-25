@@ -14,6 +14,7 @@ from ..core.database import get_db
 from ..core.dependencies import get_current_user
 from ..core.config import settings
 from ..core.encryption import encrypt_file, decrypt_file
+from ..services.storage_service import save_encrypted_file, read_encrypted_file
 from ..models.models import (
     User, Friendship, FriendStatus, Group, GroupMember, GroupRole,
     Conversation, ConversationParticipant, Message, ConvType, MsgType,
@@ -267,7 +268,7 @@ async def upload_and_share(cid: int, file: UploadFile = File(...),
     cat = FileCategory(EXT_CAT.get(ext, "document"))
     encrypted = encrypt_file(content)
     stored_name = f"{uuid.uuid4().hex}.enc"
-    (_upload_dir(current_user.id) / stored_name).write_bytes(encrypted)
+    save_encrypted_file(current_user.id, stored_name, encrypted)
     db_file = FileModel(owner_id=current_user.id, original_name=file.filename, stored_name=stored_name,
                         category=cat, mime_type=file.content_type, size_bytes=len(content), is_encrypted=True)
     db.add(db_file); db.flush()
@@ -287,11 +288,11 @@ def view_shared_file(mid: int, db: Session = Depends(get_db), current_user: User
     if not _is_participant(msg.conversation_id, current_user.id, db): raise HTTPException(403, "Sin acceso.")
     f = db.query(FileModel).filter(FileModel.id == msg.file_id).first()
     if not f: raise HTTPException(404, "Archivo no encontrado.")
-    file_path = _upload_dir(f.owner_id) / f.stored_name
-    if not file_path.exists(): raise HTTPException(404, "Archivo físico no encontrado.")
-    data = decrypt_file(file_path.read_bytes())
+    encrypted_data = read_encrypted_file(f.owner_id, f.stored_name)
+    if encrypted_data is None: raise HTTPException(404, "Archivo físico no encontrado.")
+    data = decrypt_file(encrypted_data)
     return Response(content=data, media_type=f.mime_type or "application/octet-stream",
-        headers={"Content-Disposition": f'inline; filename="{f.original_name}"', "Access-Control-Allow-Origin": "*"})
+        headers={"Content-Disposition": f'inline; filename="{f.original_name}"'})
 
 # ── Eliminar mensaje (límite 1 minuto) ────────────────────────
 

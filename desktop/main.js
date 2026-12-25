@@ -1,10 +1,3 @@
-/**
- * Proceso principal de Electron.
- * 1) Genera (una sola vez) las claves SECRET_KEY y ENCRYPTION_KEY en la carpeta de datos del usuario.
- * 2) Arranca el backend (ejecutable de PyInstaller, o Python en desarrollo) en 127.0.0.1:18765.
- * 3) Espera a que /health responda y abre la ventana con el frontend compilado.
- * 4) Al cerrar la app, detiene el backend.
- */
 const { app, BrowserWindow, dialog } = require('electron')
 const { spawn } = require('child_process')
 const path = require('path')
@@ -18,13 +11,11 @@ let win = null
 
 if (!app.requestSingleInstanceLock()) app.quit()
 
-// Claves persistentes: si se pierden, los archivos cifrados no se pueden recuperar
 function loadKeys(dir) {
   const file = path.join(dir, 'keys.json')
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'))
   const keys = {
     SECRET_KEY: crypto.randomBytes(32).toString('hex'),
-    // Fernet = base64 url-safe de 32 bytes (con relleno "=")
     ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
   }
   fs.writeFileSync(file, JSON.stringify(keys), { mode: 0o600 })
@@ -43,11 +34,20 @@ function backendCommand() {
   return { cmd: py, args: [path.join(root, 'run_server.py')] }
 }
 
+function libreOfficePath() {
+  const rel = path.join('App', 'libreoffice', 'program', process.platform === 'win32' ? 'soffice.com' : 'soffice')
+  const candidate = app.isPackaged
+    ? path.join(process.resourcesPath, 'libreoffice', rel)
+    : path.join(__dirname, '..', 'tools', 'LibreOfficePortable', rel)
+  return fs.existsSync(candidate) ? candidate : ''
+}
+
 function startBackend() {
   const data = app.getPath('userData')
   fs.mkdirSync(data, { recursive: true })
   const keys = loadKeys(data)
   const { cmd, args } = backendCommand()
+  const loPath = libreOfficePath()
   backend = spawn(cmd, args, {
     cwd: data,
     windowsHide: true,
@@ -58,7 +58,8 @@ function startBackend() {
       BAUL_PORT: String(PORT),
       DATABASE_URL: 'sqlite:///' + path.join(data, 'baul_privado.db').replace(/\\/g, '/'),
       UPLOAD_DIR: path.join(data, 'uploads'),
-      EXTRA_CORS_ORIGINS: 'null', // la página se abre desde file://
+      EXTRA_CORS_ORIGINS: 'null',
+      ...(loPath ? { BAUL_LIBREOFFICE_PATH: loPath } : {}),
     },
   })
   backend.stdout.on('data', (d) => console.log('[backend]', d.toString().trim()))
@@ -80,7 +81,16 @@ function waitForBackend(tries = 60) {
 }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1200, height: 800, backgroundColor: '#0E0D0B', autoHideMenuBar: true })
+  win = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    backgroundColor: '#0E0D0B',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
   const index = app.isPackaged
     ? path.join(process.resourcesPath, 'frontend', 'index.html')
     : path.join(__dirname, '..', 'frontend', 'dist', 'index.html')

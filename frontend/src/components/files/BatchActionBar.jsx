@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import JSZip from 'jszip'
-import { IconDownload, IconTrash, IconBolt, IconBoltOff, IconX, IconCheck, IconLoader } from '@tabler/icons-react'
+import { IconDownload, IconTrash, IconBolt, IconX, IconLoader } from '@tabler/icons-react'
 import { useFilesStore } from '../../store'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
@@ -79,7 +79,7 @@ export default function BatchActionBar({ selectedFiles, onClearSelection }) {
     try {
       await batchAction(selectedIds, 'quick_add')
       onClearSelection()
-    } catch (e) {
+    } catch {
       alert('Error al agregar a acceso rápido')
     } finally {
       setLoading(false)

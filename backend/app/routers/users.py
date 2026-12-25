@@ -8,7 +8,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from ..core.database import get_db
 from ..core.dependencies import get_current_user
 from ..core.security import verify_password, hash_password
 from ..core.activity import record_activity
+from ..services.storage_service import save_avatar, read_avatar, delete_avatar
 from ..models.models import User, File as FileModel, FileCategory, VerificationCode, ActivityLog
 from ..schemas.schemas import (
     UserPublic, UserUpdateRequest,
@@ -37,9 +38,7 @@ def _avatar_file(avatar_path: str) -> Path:
 
 def _avatar_delete(avatar_path: str) -> None:
     try:
-        f = _avatar_file(avatar_path)
-        if f.exists():
-            f.unlink()
+        delete_avatar(avatar_path)
     except Exception:
         pass
 
@@ -91,10 +90,7 @@ async def upload_avatar(
         ext = "png"
     filename = f"{current_user.id}_{uuid.uuid4().hex[:8]}.{ext}"
 
-    settings.avatar_path.mkdir(parents=True, exist_ok=True)
-    (settings.avatar_path / filename).write_bytes(content)
-
-    current_user.avatar_path = f"avatars/{filename}"
+    current_user.avatar_path = save_avatar(filename, content, content_type=file.content_type or "image/png")
     db.commit()
     db.refresh(current_user)
     return current_user
@@ -103,10 +99,11 @@ async def upload_avatar(
 def _serve_avatar(avatar_path):
     if not avatar_path:
         raise HTTPException(status_code=404, detail="Sin avatar.")
-    f = _avatar_file(avatar_path)
-    if not f.exists():
+    result = read_avatar(avatar_path)
+    if result is None:
         raise HTTPException(status_code=404, detail="Avatar no disponible.")
-    return FileResponse(f)
+    data, mime = result
+    return Response(content=data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/me/avatar")

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..core.config import settings
 from ..core.database import get_db
 from ..core.encryption import decrypt_file
+from ..services.storage_service import read_encrypted_file
 from ..core.security import verify_password
 from ..models.models import File as FileModel, SharedLink, FileCategory
 from ..schemas.schemas import PublicShareInfo, PublicDownloadRequest
@@ -85,16 +86,14 @@ def download_shared_file(
             media_type="text/plain; charset=utf-8",
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
-                "Access-Control-Allow-Origin": "*",
             },
         )
 
-    file_path = _user_upload_dir(db_file.owner_id) / db_file.stored_name
-    if not file_path.exists():
+    encrypted_data = read_encrypted_file(db_file.owner_id, db_file.stored_name)
+    if encrypted_data is None:
         raise HTTPException(status_code=404, detail="El archivo físico no se encuentra en el servidor.")
 
     try:
-        encrypted_data = file_path.read_bytes()
         plain_data = decrypt_file(encrypted_data)
     except Exception:
         raise HTTPException(status_code=500, detail="Error al descifrar el archivo.")
@@ -104,6 +103,5 @@ def download_shared_file(
         media_type=db_file.mime_type or "application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{db_file.original_name}"',
-            "Access-Control-Allow-Origin": "*",
         },
     )

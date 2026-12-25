@@ -42,6 +42,7 @@ dist/
 Thumbs.db
 
 # --- App de escritorio ---
+tools/LibreOfficePortable/
 desktop/node_modules/
 desktop/release/
 backend/dist/

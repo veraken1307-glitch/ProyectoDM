@@ -47,9 +47,9 @@ export function formatDate(iso) {
   return d.toLocaleDateString('es', { day: '2-digit', month: 'short' })
 }
 
-async function fetchBlob(fileId) {
+async function fetchBlob(fileId, endpoint = 'view') {
   const token = localStorage.getItem('access_token')
-  const res = await fetch(`${API_URL}/files/${fileId}/view`, {
+  const res = await fetch(`${API_URL}/files/${fileId}/${endpoint}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) throw new Error('No se pudo cargar el archivo')
@@ -83,6 +83,7 @@ export async function downloadFile(file) {
 function FileViewer({ file, onClose }) {
   const [blobUrl, setBlobUrl] = useState(null)
   const [blob, setBlob] = useState(null)
+  const [isPdfPreview, setIsPdfPreview] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -92,16 +93,42 @@ function FileViewer({ file, onClose }) {
       return
     }
     let url = null
-    fetchBlob(file.id)
-      .then(b => {
-        setBlob(b)
-        url = URL.createObjectURL(b)
-        setBlobUrl(url)
+    let cancelled = false
+    const isDocx = (file.original_name || '').toLowerCase().endsWith('.docx')
+
+    const load = async () => {
+      if (isDocx) {
+        try {
+          const pdfBlob = await fetchBlob(file.id, 'preview-pdf')
+          if (cancelled) return
+          setBlob(pdfBlob)
+          setIsPdfPreview(true)
+          url = URL.createObjectURL(pdfBlob)
+          setBlobUrl(url)
+          setLoading(false)
+          return
+        } catch {}
+      }
+      const b = await fetchBlob(file.id, 'view')
+      if (cancelled) return
+      setBlob(b)
+      setIsPdfPreview(false)
+      url = URL.createObjectURL(b)
+      setBlobUrl(url)
+      setLoading(false)
+    }
+
+    load().catch(e => {
+      if (!cancelled) {
+        setError(e.message)
         setLoading(false)
-      })
-      .catch(e => { setError(e.message); setLoading(false) })
-    return () => { if (url) URL.revokeObjectURL(url) }
-  }, [file.id])
+      }
+    })
+    return () => {
+      cancelled = true
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [file.id, file.original_name])
 
   const exportNote = (ext) => {
     const filename = `${file.original_name || 'nota'}.${ext}`
@@ -172,7 +199,7 @@ function FileViewer({ file, onClose }) {
         <AudioPlayer src={blobUrl} fileName={file.original_name} />
       </div>
     )
-    if (mime === 'application/pdf') return (
+    if (mime === 'application/pdf' || isPdfPreview) return (
       <iframe src={blobUrl} title={file.original_name} style={{ width: '100%', height: '65vh', border: 'none', borderRadius: 8 }} />
     )
     if (mime === 'text/plain') return (

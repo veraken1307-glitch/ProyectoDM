@@ -13,12 +13,9 @@ export default function TrashPage() {
 
   const trashDays = user?.trash_days || 7
 
-  useEffect(() => { fetchTrash() }, [])
-
   const fetchTrash = async () => {
     setLoading(true)
     try {
-      // Pedimos archivos eliminados al backend
       const { data } = await filesAPI.listTrash()
       setFiles(data.items || [])
     } catch {
@@ -27,6 +24,8 @@ export default function TrashPage() {
       setLoading(false)
     }
   }
+
+  useEffect(() => { fetchTrash() }, [])
 
   const restore = async (id) => {
     try {

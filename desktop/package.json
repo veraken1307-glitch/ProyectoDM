@@ -19,7 +19,8 @@
     "files": ["main.js", "package.json"],
     "extraResources": [
       { "from": "../backend/dist/baul-backend", "to": "backend" },
-      { "from": "../frontend/dist", "to": "frontend" }
+      { "from": "../frontend/dist", "to": "frontend" },
+      { "from": "../tools/LibreOfficePortable", "to": "libreoffice" }
     ],
     "win": { "target": "nsis" },
     "nsis": { "artifactName": "BaulPrivado-Setup-${version}.${ext}" },

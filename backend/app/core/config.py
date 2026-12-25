@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
 
     # Almacenamiento
+    STORAGE_BACKEND: str = "local"
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_STORAGE_BUCKET: str = "baul-files"
+    SUPABASE_AVATAR_BUCKET: str = "baul-avatars"
     UPLOAD_DIR: str = "uploads"
     MAX_FILE_SIZE_MB: int = 100
     ALLOWED_EXTENSIONS: str = "jpg,jpeg,png,gif,webp,mp4,mov,avi,mp3,wav,m4a,ogg,pdf,docx,xlsx,txt,md"

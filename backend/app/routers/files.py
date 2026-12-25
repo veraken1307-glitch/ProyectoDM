@@ -6,6 +6,9 @@ Cambios:
   - Visualización inline para imágenes/audio/video
 """
 import uuid
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Optional, List
 
@@ -20,6 +23,9 @@ from ..core.dependencies import get_current_user
 from ..core.encryption import encrypt_file, decrypt_file
 from ..core.security import hash_password
 from ..core.activity import record_activity
+from ..services.storage_service import (
+    save_encrypted_file, read_encrypted_file, delete_encrypted_file,
+)
 from ..models.models import File as FileModel, FileCategory, QuickAccess, User, SharedLink
 from ..schemas.schemas import (
     FileResponse, FileListResponse, NoteCreateRequest,
@@ -85,8 +91,7 @@ async def _save_file(file: UploadFile, category: Optional[str], user_id: int, db
 
     encrypted = encrypt_file(content)
     stored_name = f"{uuid.uuid4().hex}.enc"
-    file_path = _user_upload_dir(user_id) / stored_name
-    file_path.write_bytes(encrypted)
+    save_encrypted_file(user_id, stored_name, encrypted)
 
     db_file = FileModel(
         owner_id=user_id,
@@ -206,9 +211,7 @@ def list_trash(
     if expired:
         for f in expired:
             if f.stored_name:
-                file_path = _user_upload_dir(current_user.id) / f.stored_name
-                if file_path.exists():
-                    file_path.unlink()
+                delete_encrypted_file(current_user.id, f.stored_name)
             db.delete(f)
         db.commit()
 
@@ -261,9 +264,7 @@ def delete_permanent(
 
     # Borrar archivo físico
     if f.stored_name:
-        file_path = _user_upload_dir(current_user.id) / f.stored_name
-        if file_path.exists():
-            file_path.unlink()
+        delete_encrypted_file(current_user.id, f.stored_name)
 
     name = f.original_name
     db.delete(f)
@@ -280,12 +281,9 @@ def view_file(
     current_user: User = Depends(get_current_user),
 ):
     db_file = _get_file_or_404(file_id, current_user.id, db)
-    file_path = _user_upload_dir(current_user.id) / db_file.stored_name
-
-    if not file_path.exists():
+    encrypted_data = read_encrypted_file(current_user.id, db_file.stored_name)
+    if encrypted_data is None:
         raise HTTPException(status_code=404, detail="Archivo físico no encontrado.")
-
-    encrypted_data = file_path.read_bytes()
     try:
         plain_data = decrypt_file(encrypted_data)
     except ValueError:
@@ -299,10 +297,130 @@ def view_file(
         media_type=mime,
         headers={
             "Content-Disposition": f'{disposition}; filename="{db_file.original_name}"',
-            "Access-Control-Allow-Origin": "*",
             "Cache-Control": "private, max-age=3600",
         },
     )
+
+@router.get("/{file_id}/preview-pdf")
+def preview_docx_pdf(
+    file_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_file = _get_file_or_404(file_id, current_user.id, db)
+
+    if Path(db_file.original_name).suffix.lower() != ".docx":
+        raise HTTPException(
+            status_code=400,
+            detail="La vista previa PDF solo admite documentos DOCX.",
+        )
+
+    soffice = os.environ.get("BAUL_LIBREOFFICE_PATH")
+
+    if not soffice:
+        raise HTTPException(
+            status_code=503,
+            detail="El conversor de documentos no está configurado.",
+        )
+
+    soffice_path = Path(soffice)
+
+    if not soffice_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="No se encontró LibreOffice.",
+        )
+
+    try:
+        encrypted_data = read_encrypted_file(current_user.id, db_file.stored_name)
+        if encrypted_data is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Archivo físico no encontrado.",
+            )
+        plain_data = decrypt_file(encrypted_data)
+    except HTTPException:
+        raise
+    except (OSError, ValueError):
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo descifrar el documento.",
+        )
+
+    if len(plain_data) > settings.max_file_size_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail="El documento supera el límite permitido para conversión.",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="baul_docx_") as temp:
+        temp_dir = Path(temp)
+        input_path = temp_dir / "documento.docx"
+        output_dir = temp_dir / "output"
+        profile_dir = temp_dir / "profile"
+
+        output_dir.mkdir()
+        profile_dir.mkdir()
+        input_path.write_bytes(plain_data)
+
+        command = [
+            str(soffice_path),
+            "--headless",
+            "-env:UserInstallation=" + profile_dir.resolve().as_uri(),
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(output_dir),
+            str(input_path),
+        ]
+
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=90,
+                check=False,
+                cwd=str(soffice_path.parent),
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+        except subprocess.TimeoutExpired:
+            raise HTTPException(
+                status_code=504,
+                detail="La conversión del documento excedió el tiempo permitido.",
+            )
+        except OSError:
+            raise HTTPException(
+                status_code=503,
+                detail="No se pudo iniciar LibreOffice.",
+            )
+
+        pdf_path = output_dir / "documento.pdf"
+
+        if result.returncode != 0 or not pdf_path.is_file():
+            raise HTTPException(
+                status_code=422,
+                detail="No se pudo convertir el documento Word a PDF.",
+            )
+
+        pdf_data = pdf_path.read_bytes()
+
+        if not pdf_data.startswith(b"%PDF"):
+            raise HTTPException(
+                status_code=422,
+                detail="LibreOffice no generó un PDF válido.",
+            )
+
+    return Response(
+        content=pdf_data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'inline; filename="vista_previa.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
 
 @router.get("/{file_id}", response_model=FileResponse)
 def get_file(
@@ -322,12 +440,9 @@ def download_file(
     current_user: User = Depends(get_current_user),
 ):
     db_file = _get_file_or_404(file_id, current_user.id, db)
-    file_path = _user_upload_dir(current_user.id) / db_file.stored_name
-
-    if not file_path.exists():
+    encrypted_data = read_encrypted_file(current_user.id, db_file.stored_name)
+    if encrypted_data is None:
         raise HTTPException(status_code=404, detail="Archivo físico no encontrado.")
-
-    encrypted_data = file_path.read_bytes()
     try:
         plain_data = decrypt_file(encrypted_data)
     except ValueError:
@@ -338,7 +453,6 @@ def download_file(
         media_type=db_file.mime_type or "application/octet-stream",
         headers={
             "Content-Disposition": f'attachment; filename="{db_file.original_name}"',
-            "Access-Control-Allow-Origin": "*",
         },
     )
 

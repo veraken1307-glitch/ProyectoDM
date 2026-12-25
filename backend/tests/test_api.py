@@ -10,6 +10,7 @@ from cryptography.fernet import Fernet
 
 # Configurar .env de prueba ANTES de importar la app
 import os
+os.environ["LOCAL_MODE"] = "False"
 os.environ["SECRET_KEY"] = "clave_secreta_para_tests_muy_larga_1234567890"
 os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["DATABASE_URL"] = "sqlite:///./test_baul.db"

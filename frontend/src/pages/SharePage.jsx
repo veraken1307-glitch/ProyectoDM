@@ -22,10 +22,6 @@ export default function SharePage() {
   const [downloadError, setDownloadError] = useState(null)
   const [downloadSuccess, setDownloadSuccess] = useState(false)
 
-  useEffect(() => {
-    fetchInfo()
-  }, [token])
-
   const fetchInfo = async () => {
     setLoading(true)
     setError(null)
@@ -38,6 +34,10 @@ export default function SharePage() {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    fetchInfo()
+  }, [token])
 
   const handleDownload = async (e) => {
     e.preventDefault()

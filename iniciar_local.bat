@@ -20,6 +20,13 @@ where node >nul 2>nul || (
   exit /b 1
 )
 
+set "LO_PATH=%~dp0tools\LibreOfficePortable\App\libreoffice\program\soffice.com"
+if exist "%LO_PATH%" (
+  set "BAUL_LIBREOFFICE_PATH=%LO_PATH%"
+) else (
+  set "BAUL_LIBREOFFICE_PATH="
+)
+
 cd /d "%~dp0backend"
 if exist ".venv\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -c "import uvicorn, fastapi" >nul 2>nul
