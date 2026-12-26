@@ -54,10 +54,14 @@ def update_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    data = body.model_dump(exclude_none=True)
+    data = body.model_dump(exclude_unset=True)
+
+    # No permitir dejar el correo principal en vacío/None
+    if "email" in data and data["email"] is None:
+        del data["email"]
 
     if "email" in data and data["email"] != current_user.email:
-        if db.query(User).filter(User.email == data["email"]).first():
+        if db.query(User).filter(func.lower(User.email) == data["email"].lower()).first():
             raise HTTPException(status_code=400, detail="Este correo ya está en uso.")
 
     for field, value in data.items():
@@ -79,8 +83,8 @@ async def upload_avatar(
         raise HTTPException(status_code=400, detail="Solo se permiten imágenes JPG, PNG, WEBP o GIF.")
 
     content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="La imagen no puede superar 5 MB.")
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="La imagen no puede superar 10 MB.")
 
     if current_user.avatar_path:
         _avatar_delete(current_user.avatar_path)

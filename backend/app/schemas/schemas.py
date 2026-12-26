@@ -123,6 +123,20 @@ class UserUpdateRequest(BaseModel):
     social_links:   Optional[str]           = Field(None, max_length=500)
     privacy_settings: Optional[str]        = Field(None, max_length=500)
 
+    @field_validator("email", "recovery_email", mode="before")
+    @classmethod
+    def empty_email_to_none(cls, v):
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v.strip().lower() if isinstance(v, str) else v
+
+    @field_validator("age", mode="before")
+    @classmethod
+    def empty_age_to_none(cls, v):
+        if v == "" or v is None:
+            return None
+        return v
+
 
 class UserProfilePublic(BaseModel):
     """Perfil público de un usuario — campos filtrados según privacidad."""

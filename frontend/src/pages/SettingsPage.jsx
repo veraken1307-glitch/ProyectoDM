@@ -75,13 +75,13 @@ export default function SettingsPage() {
       const payload = {
         first_name:          form.first_name,
         last_name:           form.last_name,
-        email:               form.email || undefined,
-        age:                 form.age ? parseInt(form.age) : undefined,
+        email:               form.email?.trim() || undefined,
+        age:                 form.age ? parseInt(form.age) : null,
         gender:              form.gender,
         city:                form.city,
         country:             form.country,
         phone:               form.phone,
-        recovery_email:      form.recovery_email,
+        recovery_email:      form.recovery_email?.trim() || null,
         accent_color:        form.accent_color,
         theme:               form.theme,
         font_size:           form.font_size,
@@ -132,14 +132,21 @@ export default function SettingsPage() {
   const handleAvatarChange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
+    if (file.size > 10 * 1024 * 1024) {
+      flash('La imagen no puede superar 10 MB.', 'error')
+      return
+    }
+    const prevAvatar = avatarSrc
     // Preview inmediato
     setAvatarSrc(URL.createObjectURL(file))
     try {
       const { data } = await usersAPI.uploadAvatar(file)
       updateUser(data)
       flash('Foto de perfil actualizada.')
-    } catch {
-      flash('Error al subir la foto.', 'error')
+    } catch (err) {
+      setAvatarSrc(prevAvatar)
+      const detail = err.response?.data?.detail
+      flash(typeof detail === 'string' ? detail : 'Error al subir la foto.', 'error')
     }
   }
 
