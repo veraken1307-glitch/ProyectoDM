@@ -662,7 +662,11 @@ def create_share_link(
         expires_at=share.expires_at,
         download_count=share.download_count,
         has_password=bool(share.password_hash),
-        is_expired=share.expires_at < datetime.now(tz.utc),
+        is_expired=(
+            share.expires_at.replace(tzinfo=tz.utc) < datetime.now(tz.utc)
+            if share.expires_at.tzinfo is None
+            else share.expires_at < datetime.now(tz.utc)
+        ),
         created_at=share.created_at,
     )
 
