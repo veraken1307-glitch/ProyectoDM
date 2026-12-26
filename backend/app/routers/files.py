@@ -7,6 +7,7 @@ Cambios:
 """
 import uuid
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -315,7 +316,7 @@ def preview_docx_pdf(
             detail="La vista previa PDF solo admite documentos DOCX.",
         )
 
-    soffice = os.environ.get("BAUL_LIBREOFFICE_PATH")
+    soffice = os.environ.get("BAUL_LIBREOFFICE_PATH") or shutil.which("soffice") or shutil.which("libreoffice")
 
     if not soffice:
         raise HTTPException(
