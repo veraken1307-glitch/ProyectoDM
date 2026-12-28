@@ -23,8 +23,8 @@
 |---|---|
 | RNF-01 | Seguridad: hash `bcrypt` para contraseñas, JWT HS256, cifrado Fernet para archivos en disco y verificación de propietario en cada recurso. |
 | RNF-02 | Privacidad: CORS restringido a orígenes configurados y control de visibilidad de usuario en búsquedas. |
-| RNF-03 | Portabilidad: SQLite en modo local/escritorio y PostgreSQL (Supabase) / MySQL en producción mediante `DATABASE_URL`. |
-| RNF-04 | Empaquetado: ejecutable de escritorio Windows (`.exe` NSIS) y Linux (`AppImage`) con backend embebido. |
+| RNF-03 | Portabilidad: SQLite en desarrollo local y PostgreSQL (Supabase) en producción; el escritorio usa la API de producción. |
+| RNF-04 | Empaquetado: aplicación de escritorio Windows (`.exe` NSIS) y Linux (`AppImage`) con Electron, conectada a la API en Railway. |
 | RNF-05 | Rendimiento: límite configurable por archivo (`MAX_FILE_SIZE_MB`, por defecto 100 MB) y envío de correos en segundo plano. |
 | RNF-06 | Mantenibilidad: API REST documentada automáticamente en `/docs` (Swagger UI) y `/redoc`, con migraciones Alembic. |
 
@@ -53,7 +53,7 @@ flowchart LR
     end
 
     subgraph Backend
-        API["API REST (FastAPI + SQLAlchemy)<br/>Railway / PyInstaller local"]
+        API["API REST (FastAPI + SQLAlchemy)<br/>Railway"]
         FS["Almacenamiento cifrado<br/>uploads/ (Fernet)"]
     end
 
@@ -63,7 +63,7 @@ flowchart LR
     end
 
     WEB -->|HTTPS + JWT| API
-    DESK -->|HTTP 127.0.0.1:18765 + JWT| API
+    DESK -->|HTTPS + JWT| API
     API --> DB
     API --> FS
     API --> MAIL
@@ -233,7 +233,7 @@ Tablas adicionales en `backend/app/models/models.py`: `verification_codes`, `qui
 ## Aplicaciones
 
 - **Web (`frontend/`)**: SPA en React 19 + Vite 8 + Zustand + React Router 7 + Axios. Rutas: `/login`, `/verify`, `/share/:token`, `/dashboard` (`quick`, `images`, `videos`, `audio`, `docs`, `notes`, `trash`, `messages`, `settings`). Incluye previsualización de Office (`docx`, `xlsx`, `pptx`) y reproductor de audio. Desplegable en Vercel (`frontend/vercel.json`).
-- **Escritorio (`desktop/`)**: Electron + PyInstaller. Empaqueta el frontend (`mode desktop`, `HashRouter`, rutas relativas) y el backend (`baul-backend.exe` en `127.0.0.1:18765`). Genera claves persistentes en `keys.json` y almacena BD SQLite y archivos cifrados en la carpeta de datos del usuario. Instalador: `desktop/release/BaulPrivado-Setup-1.0.0.exe`.
+- **Escritorio (`desktop/`)**: Electron. Incluye el frontend compilado (`mode desktop`, `HashRouter`, rutas relativas) y se conecta a la API en Railway; requiere internet. Instalador: `desktop/release/BaulPrivado-Setup-1.0.0.exe`.
 - **API (`backend/`)**: FastAPI + SQLAlchemy + Alembic. Desplegable en Railway (`backend/Procfile`) con PostgreSQL en Supabase (`psycopg2-binary`) y correo transaccional mediante Resend o Brevo.
 
 ## Seguridad Aplicada

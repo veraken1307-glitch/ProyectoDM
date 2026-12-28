@@ -15,15 +15,28 @@
   "build": {
     "appId": "ec.utm.baulprivado",
     "productName": "Baul Privado",
-    "directories": { "output": "release" },
-    "files": ["main.js", "package.json"],
-    "extraResources": [
-      { "from": "../backend/dist/baul-backend", "to": "backend" },
-      { "from": "../frontend/dist", "to": "frontend" },
-      { "from": "../tools/LibreOfficePortable", "to": "libreoffice" }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "package.json"
     ],
-    "win": { "target": "nsis" },
-    "nsis": { "artifactName": "BaulPrivado-Setup-${version}.${ext}" },
-    "linux": { "target": "AppImage", "category": "Utility" }
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "frontend"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "artifactName": "BaulPrivado-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
   }
 }

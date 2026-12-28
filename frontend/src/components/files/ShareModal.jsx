@@ -45,7 +45,7 @@ export default function ShareModal({ file, onClose }) {
         expires_in_hours: hours,
         password: password.trim() || undefined,
       })
-      const fullUrl = `${window.location.origin}/share/${data.token}`
+      const fullUrl = `${import.meta.env.VITE_WEB_URL || window.location.origin}/share/${data.token}`
       setCreatedShare({ ...data, fullUrl })
       await fetchShares()
     } catch (e) {
@@ -169,7 +169,7 @@ export default function ShareModal({ file, onClose }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
               {existingShares.map(s => {
-                const url = `${window.location.origin}/share/${s.token}`
+                const url = `${import.meta.env.VITE_WEB_URL || window.location.origin}/share/${s.token}`
                 return (
                   <div key={s.id} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
