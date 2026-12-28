@@ -32,13 +32,16 @@
 
 | Por hacer | En progreso | En revisión | Hecho |
 |---|---|---|---|
-| Capturas de pantalla para el informe | Conexión a servicios externos (Supabase, Railway, Vercel, Resend/Brevo) | Verificación de rutas públicas `/share/:token` | Autenticación JWT + bcrypt + verificación |
-| Aportes individuales de integrantes | | | CRUD de archivos cifrados, notas, acceso rápido y papelera |
+| Capturas de pantalla para el informe | | | Autenticación JWT + bcrypt + verificación por correo |
+| | | | Recuperación de contraseña y reenvío de código |
+| | | | CRUD de archivos cifrados, notas, acceso rápido y papelera |
 | | | | Sistema social: amigos, grupos, mensajería y preferencias |
 | | | | Enlaces compartidos temporales con contraseña |
 | | | | Historial de actividad (auditoría) |
+| | | | Capa de almacenamiento centralizada (local y Supabase Storage) |
+| | | | Vista previa DOCX a PDF con LibreOffice (escritorio y Railway) |
 | | | | Empaquetado de escritorio (Electron + PyInstaller) |
-| | | | Configuración de despliegue (`Procfile`, `vercel.json`, `psycopg2-binary`, Resend/Brevo) |
+| | | | Despliegue en Vercel, Railway, Supabase, Brevo y Resend |
 
 ## Arquitectura del Sistema
 
@@ -153,6 +156,8 @@ Tablas adicionales en `backend/app/models/models.py`: `verification_codes`, `qui
 | POST | `/auth/refresh` | Renovar access token |
 | GET | `/auth/me` | Datos del usuario autenticado |
 | POST | `/auth/resend-verification` | Reenviar código de verificación |
+| POST | `/auth/forgot-password` | Solicitar código para restablecer contraseña |
+| POST | `/auth/reset-password` | Restablecer contraseña con código |
 
 ### Usuarios (`/users`)
 | Método | Ruta | Descripción |
@@ -181,6 +186,7 @@ Tablas adicionales en `backend/app/models/models.py`: `verification_codes`, `qui
 | POST | `/files/{file_id}/restore` | Restaurar archivo de papelera |
 | DELETE | `/files/{file_id}/permanent` | Eliminar archivo definitivamente |
 | GET | `/files/{file_id}/view` | Visualizar archivo inline |
+| GET | `/files/{file_id}/preview-pdf` | Convertir y previsualizar DOCX como PDF con LibreOffice |
 | GET | `/files/{file_id}` | Obtener metadatos de archivo |
 | GET | `/files/{file_id}/download` | Descargar archivo descifrado |
 | DELETE | `/files/{file_id}` | Mover archivo a papelera |
@@ -251,21 +257,22 @@ Tablas adicionales en `backend/app/models/models.py`: `verification_codes`, `qui
 
 - **Local**: `iniciar_local.bat` (Windows) o `iniciar_local.sh` (Linux/macOS).
 - **Escritorio**: `construir_escritorio.bat` o `construir_escritorio.sh`.
-- **Web (Vercel)**: Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, variable `VITE_API_URL`.
-- **Backend (Railway)**: Root Directory `backend`, `Procfile` incluido, variables en `backend/.env.example`.
+- **Web (Vercel)**: https://proyecto-dm-jfpz.vercel.app (Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, variable `VITE_API_URL`).
+- **Backend (Railway)**: https://proyectodm-production.up.railway.app (Root Directory `backend`, `Dockerfile` con LibreOffice + fuentes, `Procfile` de respaldo, variables en `backend/.env.example`).
+- **Base de datos y Storage (Supabase)**: PostgreSQL (`DATABASE_URL`) y buckets privados `baul-files` y `baul-avatars` (`STORAGE_BACKEND=supabase`).
+- **Correo transaccional**: orden automático `Gmail SMTP → Brevo → Resend`.
 
-## Conclusiones, Recomendaciones y Aporte de Integrantes
+## Conclusiones, Recomendaciones y Autoría
 
-- **Conclusiones**: Se implementó una solución multiplataforma (web y escritorio) con almacenamiento cifrado, gestión social, enlaces temporales y auditoría sobre una API REST unificada.
-- **Recomendaciones**: Configurar HTTPS en producción, respaldar periódicamente `ENCRYPTION_KEY` y base de datos, y migrar almacenamiento de archivos a object storage persistente en despliegues en la nube (el sistema de archivos de Railway es efímero).
-
-| Integrante | Rol / Aporte |
-|---|---|
-| _Completar_ | _Completar_ |
+- **Conclusiones**: Desarrollé una solución multiplataforma (web y escritorio) con almacenamiento cifrado, gestión social, enlaces temporales, vista previa de documentos con LibreOffice y auditoría sobre una API REST unificada desplegada en la nube.
+- **Recomendaciones**: Mantener HTTPS en producción, respaldar periódicamente `ENCRYPTION_KEY` y la base de datos, y rotar periódicamente las claves API externas.
+- **Autoría**: Proyecto desarrollado en su totalidad por **Kenner Miguel Vera Alvarado** (arquitectura, backend, frontend, empaquetado de escritorio, seguridad, pruebas y despliegue).
 
 ## Anexos
 
 - **Repositorio GitHub**: https://github.com/veraken1307-glitch/ProyectoDM
+- **Aplicación Web**: https://proyecto-dm-jfpz.vercel.app
+- **API Backend**: https://proyectodm-production.up.railway.app (`/docs` para Swagger UI)
 - **Manual de usuario breve**:
   1. Abrir la app web o instalar `BaulPrivado-Setup-1.0.0.exe`.
   2. Registrar una cuenta (mínimo 15 años). En producción, confirmar el código de 6 dígitos enviado al correo.
